@@ -4,7 +4,7 @@ import AppKit
 
 let rootURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
 let appIconURL = rootURL
-    .appendingPathComponent("OpenCaffeine")
+    .appendingPathComponent("LidRelay")
     .appendingPathComponent("Resources")
     .appendingPathComponent("Assets.xcassets")
     .appendingPathComponent("AppIcon.appiconset")

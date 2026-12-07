@@ -7,7 +7,7 @@ import os.log
 /// `pmset` can print an error and still exit 0, and powerd saves the setting and
 /// applies it to the kernel separately, so a change only counts once both the saved
 /// setting (`pmset -g`) and the root domain's `SleepDisabled` flag show it. The
-/// system calls are injected so this is unit-tested; `OpenCaffeineHelper` passes
+/// system calls are injected so this is unit-tested; `LidRelayHelper` passes
 /// the real ones.
 final class PMSetSleepControl: SleepControlling {
     typealias Runner = ([String]) -> Bool
@@ -20,7 +20,7 @@ final class PMSetSleepControl: SleepControlling {
     private let lidShouldSleep: () -> Bool
     private let now: () -> Date
     private let pause: (TimeInterval) -> Void
-    private let log = Logger(subsystem: "com.opencaffeine.helper", category: "helper")
+    private let log = Logger(subsystem: "io.github.shen-zhihao.LidRelay.helper", category: "helper")
 
     /// - Parameters:
     ///   - maxWait: How long to keep reading back after `pmset` returns before giving

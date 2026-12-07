@@ -1,20 +1,12 @@
-## Summary
+## 改动内容
 
-What does this PR change, and why?
+说明改了什么，以及解决的问题。
 
-## Related issues
+## 关联 Issue
 
 Closes #
 
-## Checklist
+## 验证
 
-- [ ] `xcodegen generate` runs cleanly
-- [ ] `swiftlint` passes (no errors)
-- [ ] Tests pass (`xcodebuild ... test`)
-- [ ] `Scripts/coverage-gate.sh` passes (100% line coverage on logic files)
-- [ ] `CHANGELOG.md` updated under `## [Unreleased]` for user-facing changes
-- [ ] No reference to any third-party product/vendor name
-
-## Notes for reviewers
-
-Anything specific you'd like reviewers to focus on.
+- [ ] 项目生成、SwiftLint 和覆盖率检查通过
+- [ ] 如涉及用户体验，已更新 `CHANGELOG.md` 的「未发布」部分

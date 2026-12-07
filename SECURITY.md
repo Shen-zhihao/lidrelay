@@ -1,38 +1,11 @@
-# Security Policy
+# 安全政策
 
-## Supported versions
+安全修复以最近发布的版本为基准。
 
-Open Caffeine is a small, actively developed utility. Security fixes are made
-against the latest released version only.
+## 报告漏洞
 
-| Version | Supported |
-| ------- | --------- |
-| 1.0.x   | ✅        |
-| < 1.0   | ❌        |
+请通过 [GitHub 私密漏洞报告](https://github.com/Shen-zhihao/lidrelay/security/advisories/new) 联系维护者。报告中请提供影响范围、复现步骤、续行版本和 macOS 版本。请勿在公开 Issue 中提交漏洞详情或敏感信息。
 
-## Reporting a vulnerability
+## 更新校验
 
-Please **do not** open a public issue for security problems.
-
-Instead, report privately via GitHub's
-[private vulnerability reporting](https://github.com/sapsaldog/open-caffeine/security/advisories/new)
-(Security → Report a vulnerability), or email the maintainer at
-**sapsaldog@gmail.com**.
-
-Please include:
-
-- a description of the issue and its impact,
-- steps to reproduce (or a proof of concept),
-- the app version and your macOS version.
-
-You can expect an initial acknowledgement within a few days. Once a fix is
-ready, it will ship in a new release and the report will be credited unless you
-prefer to remain anonymous.
-
-## Update integrity
-
-Automatic updates are delivered through [Sparkle](https://sparkle-project.org)
-and are **EdDSA-signed**. The public key (`SUPublicEDKey`) is embedded in the
-app's `Info.plist`, and Sparkle verifies every downloaded update against it, so
-a tampered or unsigned update will be rejected. Since 1.1.0, releases are also
-signed with Developer ID and notarized by Apple, so Gatekeeper checks them too.
+开启自动更新的构建使用 Sparkle 校验更新包的 EdDSA 签名。发行包通过 Developer ID 签名及 Apple 公证。

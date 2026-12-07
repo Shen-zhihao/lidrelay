@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// XPC interface of `OpenCaffeineHelper`, the root daemon behind "Stay awake with
+/// XPC interface of `LidRelayHelper`, the root daemon behind "Stay awake with
 /// lid closed". Kept tiny on purpose: everything here runs as root.
 @objc protocol LidSleepHelperProtocol {
     /// Blocks (`true`) or restores (`false`) all system sleep, lid close included,
@@ -12,10 +12,10 @@ import Security
 /// Names and trust rules shared by the app and the helper.
 enum LidSleepHelper {
     /// launchd label, Mach service name, and the helper's code-signing identifier.
-    static let label = "com.opencaffeine.OpenCaffeine.helper"
+    static let label = "io.github.shen-zhihao.LidRelay.helper"
     /// File name under `Contents/Library/LaunchDaemons` for `SMAppService.daemon(plistName:)`.
     static let plistName = "\(label).plist"
-    static let appIdentifier = "com.opencaffeine.OpenCaffeine"
+    static let appIdentifier = "io.github.shen-zhihao.LidRelay"
 
     /// Code-signing requirement for the other side of the connection: the given
     /// identifier, signed by an Apple-issued certificate of this process's team.

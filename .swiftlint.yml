@@ -1,7 +1,7 @@
 included:
-  - OpenCaffeine
-  - OpenCaffeineHelper
-  - OpenCaffeineTests
+  - LidRelay
+  - LidRelayHelper
+  - LidRelayTests
   - Shared
 
 file_length:

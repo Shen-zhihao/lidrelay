@@ -1,30 +1,7 @@
-# Code of Conduct
+# 行为准则
 
-## Our pledge
+请尊重其他参与者，善意交流，围绕问题给出具体、建设性的反馈。本项目采用 [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/)。
 
-We want Open Caffeine to be a welcoming and respectful project for everyone,
-regardless of background or identity.
+如需报告违反准则的行为，请通过 [维护者的 GitHub 主页](https://github.com/Shen-zhihao) 联系维护者。维护者可以移除不当内容并限制违反准则的参与者。
 
-## Our standards
-
-Be kind and constructive. Assume good intent, give and accept feedback
-gracefully, and focus on what is best for the project and its community.
-Conduct that makes others feel unwelcome or unsafe is not acceptable.
-
-## Adopted standard
-
-This project adopts the **Contributor Covenant, version 2.1**. Please read the
-full text for the complete expectations and enforcement guidelines:
-<https://www.contributor-covenant.org/version/2/1/code_of_conduct/>
-
-## Enforcement
-
-Concerns can be reported privately to the maintainer at **sapsaldog@gmail.com**.
-All reports are reviewed and handled confidentially. Maintainers may remove,
-edit, or reject contributions and may restrict participants who do not follow
-this Code of Conduct.
-
-## Attribution
-
-Adapted from the [Contributor Covenant](https://www.contributor-covenant.org),
-version 2.1.
+本准则改编自 [Contributor Covenant](https://www.contributor-covenant.org) 2.1。

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# 100% line-coverage gate for Open Caffeine's logic files.
+# 100% line-coverage gate for LidRelay's logic files.
 # Regenerates the project, runs the test suite with coverage, and fails if any
-# non-excluded source file under OpenCaffeine/ or Shared/ is below 100% (see Scripts/coverage_check.py).
+# non-excluded source file under LidRelay/ or Shared/ is below 100% (see Scripts/coverage_check.py).
 #
 # Usage:  Scripts/coverage-gate.sh
 set -euo pipefail
@@ -13,7 +13,7 @@ RESULT="$(mktemp -d)/coverage.xcresult"
 
 echo "▸ Generating project + running tests with coverage…"
 xcodegen generate >/dev/null
-xcodebuild -project OpenCaffeine.xcodeproj -scheme OpenCaffeine \
+xcodebuild -project LidRelay.xcodeproj -scheme LidRelay \
     -destination 'platform=macOS' -enableCodeCoverage YES \
     -resultBundlePath "$RESULT" test >/dev/null
 

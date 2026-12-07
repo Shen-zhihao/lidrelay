@@ -1,35 +1,25 @@
 ---
-name: Bug report
-about: Report something that isn't working as expected
-title: "[Bug] "
+name: 问题反馈
+about: 报告使用续行时遇到的问题
+title: "[问题] "
 labels: bug
 assignees: ""
 ---
 
-## Describe the bug
+## 复现步骤
 
-A clear and concise description of what the bug is.
+1.
+2.
+3.
 
-## Steps to reproduce
+## 预期结果
 
-1. ...
-2. ...
-3. ...
+## 实际结果
 
-## Expected behavior
+如有帮助，可附上截图或经过脱敏的日志。
 
-What you expected to happen.
+## 环境
 
-## Actual behavior
-
-What actually happened (include screenshots if helpful).
-
-## Environment
-
-- Open Caffeine version: (e.g. 1.0.0 — see About)
-- macOS version: (e.g. 26.0)
-- Mac model: (e.g. MacBook Pro M3)
-
-## Additional context
-
-Anything else that might help — `pmset -g assertions` output, logs, etc.
+- 续行版本（可在「关于」中查看）
+- macOS 版本
+- Mac 型号

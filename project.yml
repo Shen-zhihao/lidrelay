@@ -1,6 +1,7 @@
-name: OpenCaffeine
+name: LidRelay
 options:
-  bundleIdPrefix: com.opencaffeine
+  bundleIdPrefix: io.github.shen-zhihao
+  developmentLanguage: zh-Hans
   deploymentTarget:
     macOS: "26.0"
   createIntermediateGroups: true
@@ -9,9 +10,10 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.10"
-    MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "5"
-    PRODUCT_NAME: "Open Caffeine"
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "6"
+    SPARKLE_FEED_URL: ""
+    SPARKLE_PUBLIC_KEY: ""
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGN_STYLE: Manual
     DEVELOPMENT_TEAM: ""
@@ -26,14 +28,16 @@ packages:
     from: 2.6.0
 
 targets:
-  OpenCaffeine:
+  LidRelay:
     type: application
     platform: macOS
     sources:
-      - path: OpenCaffeine
+      - path: LidRelay
       - path: Shared
+      - path: LICENSE
+        buildPhase: resources
       # launchd job for the lid-mode helper, registered via SMAppService.daemon.
-      - path: OpenCaffeineHelper/com.opencaffeine.OpenCaffeine.helper.plist
+      - path: LidRelayHelper/io.github.shen-zhihao.LidRelay.helper.plist
         buildPhase:
           copyFiles:
             destination: wrapper
@@ -41,23 +45,22 @@ targets:
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        PRODUCT_MODULE_NAME: OpenCaffeine
+        PRODUCT_MODULE_NAME: LidRelay
     info:
-      path: OpenCaffeine/Info.plist
+      path: LidRelay/Info.plist
       properties:
         LSUIElement: true
-        CFBundleName: "Open Caffeine"
-        CFBundleDisplayName: "Open Caffeine"
+        CFBundleName: "续行"
+        CFBundleDisplayName: "续行"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        NSHumanReadableCopyright: ""
-        SUFeedURL: "https://raw.githubusercontent.com/sapsaldog/open-caffeine/main/appcast.xml"
-        SUPublicEDKey: "diEC25Ttj2TyM4Q2jRGKiGJrNnMOlhKrfkfVbIIxjSc="
-        SUEnableAutomaticChecks: true
+        SUFeedURL: "$(SPARKLE_FEED_URL)"
+        SUPublicEDKey: "$(SPARKLE_PUBLIC_KEY)"
+        SUEnableAutomaticChecks: false
     dependencies:
       - package: KeyboardShortcuts
       - package: Sparkle
-      - target: OpenCaffeineHelper
+      - target: LidRelayHelper
         embed: true
         codeSign: true
         copy:
@@ -80,54 +83,54 @@ targets:
       # phase, then seals that version.
       - name: Strip helper entitlements
         script: |
-          helper="${TARGET_BUILD_DIR}/${EXECUTABLE_FOLDER_PATH}/OpenCaffeineHelper"
+          helper="${TARGET_BUILD_DIR}/${EXECUTABLE_FOLDER_PATH}/LidRelayHelper"
           codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" \
             --preserve-metadata=identifier,flags,runtime "$helper"
         basedOnDependencyAnalysis: false
 
   # Root helper behind "Stay awake with lid closed": runs `pmset -a disablesleep`.
-  OpenCaffeineHelper:
+  LidRelayHelper:
     type: tool
     platform: macOS
     sources:
-      - path: OpenCaffeineHelper
+      - path: LidRelayHelper
         excludes:
           - "*.plist"
       - path: Shared
     settings:
       base:
-        PRODUCT_NAME: OpenCaffeineHelper
-        PRODUCT_BUNDLE_IDENTIFIER: com.opencaffeine.OpenCaffeine.helper
+        PRODUCT_NAME: LidRelayHelper
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.shen-zhihao.LidRelay.helper
         GENERATE_INFOPLIST_FILE: YES
         CREATE_INFOPLIST_SECTION_IN_BINARY: YES
         SKIP_INSTALL: YES
 
-  OpenCaffeineTests:
+  LidRelayTests:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - path: OpenCaffeineTests
+      - path: LidRelayTests
     settings:
       base:
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Open Caffeine.app/Contents/MacOS/Open Caffeine"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/LidRelay.app/Contents/MacOS/LidRelay"
         BUNDLE_LOADER: "$(TEST_HOST)"
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_NAME: OpenCaffeineTests
+        PRODUCT_NAME: LidRelayTests
     dependencies:
-      - target: OpenCaffeine
+      - target: LidRelay
 
 schemes:
-  OpenCaffeine:
+  LidRelay:
     build:
       targets:
-        OpenCaffeine: all
-        OpenCaffeineTests: [test]
+        LidRelay: all
+        LidRelayTests: [test]
     test:
       gatherCoverageData: true
       coverageTargets:
-        - OpenCaffeine
+        - LidRelay
       targets:
-        - OpenCaffeineTests
+        - LidRelayTests
     run:
       config: Debug
     archive:

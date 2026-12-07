@@ -1,85 +1,20 @@
-# Contributing to Open Caffeine
+# 参与续行开发
 
-Thanks for your interest in improving Open Caffeine! This is a small, focused
-macOS menu-bar utility. Contributions of all sizes are welcome — bug reports,
-fixes, and well-scoped features.
-
-## Prerequisites
-
-- macOS 26 (Tahoe) or newer, Apple Silicon
-- Xcode 26+
-- Command-line tools:
-
-  ```bash
-  brew install xcodegen swiftlint
-  ```
-
-The Xcode project is **generated** from `project.yml` by XcodeGen and is not
-committed. Always regenerate it after pulling or editing `project.yml`:
+需要 Apple 芯片 Mac、macOS 26 或更新版本，以及 Xcode 26 或更新版本。
 
 ```bash
+brew install xcodegen swiftlint
 xcodegen generate
+xcodebuild -project LidRelay.xcodeproj -scheme LidRelay -configuration Debug build
 ```
 
-## Build & run
+`LidRelay.xcodeproj` 由 `project.yml` 生成。更新项目配置后重新运行 `xcodegen generate`。
 
-```bash
-xcodegen generate
-xcodebuild -project OpenCaffeine.xcodeproj -scheme OpenCaffeine -configuration Debug build
-```
+## 提交改动
 
-Or open `OpenCaffeine.xcodeproj` in Xcode and run the `OpenCaffeine` scheme.
+- 从 `main` 创建分支，让每个拉取请求只处理一项改动。
+- 提交前运行 `swiftlint` 和 `Scripts/coverage-gate.sh`。逻辑文件须达到 100% 行覆盖率，界面和系统接口包装的豁免清单位于 [Scripts/coverage_check.py](Scripts/coverage_check.py)。
+- Swift 文件最多 500 行。遵循所在目录已有的组织和命名方式。
+- 涉及用户体验的改动请更新 [CHANGELOG.md](CHANGELOG.md) 的「未发布」部分。
 
-## Tests & the coverage gate
-
-```bash
-xcodebuild -project OpenCaffeine.xcodeproj -scheme OpenCaffeine -destination 'platform=macOS' test
-```
-
-Every **logic** file must keep **100% line coverage**. The gate enforces this:
-
-```bash
-Scripts/coverage-gate.sh
-```
-
-It runs automatically on `git push` via a pre-push hook. Enable it once per clone:
-
-```bash
-git config core.hooksPath Scripts/hooks
-```
-
-Only UI/AppKit/system *shells* are exempt (the justified list lives in
-`Scripts/coverage_check.py`). New source files are **not** exempt by default —
-adding one forces a choice: test it, or extract its logic and list the shell.
-See the README's "Coverage" section for the rationale.
-
-## Code style
-
-- SwiftLint runs as a build phase; the build fails on rule errors. Run
-  `swiftlint` locally before pushing.
-- Hard cap of **500 lines per file** (warning at 400). Split before you hit it.
-- Match the conventions and naming already in the surrounding code.
-
-## Pull requests
-
-1. Fork and branch from `main` (e.g. `fix/...`, `feat/...`, `chore/...`).
-2. Keep PRs focused; one logical change per PR.
-3. Make sure `swiftlint`, the test suite, and `Scripts/coverage-gate.sh` all pass.
-4. Update `CHANGELOG.md` under an `## [Unreleased]` section when your change is
-   user-facing.
-5. Fill out the PR template and describe what you changed and why.
-
-## Releases
-
-Releases are cut with the `Scripts/release.sh` flow (version bump in
-`project.yml`, Developer ID signing and notarization, signed Sparkle appcast,
-GitHub release). Most contributors don't need to touch this — maintainers
-handle release tagging.
-
-## Reporting bugs & requesting features
-
-Use the GitHub issue templates. For security-sensitive reports, follow
-[`SECURITY.md`](SECURITY.md) instead of opening a public issue.
-
-By contributing, you agree that your contributions are licensed under the
-project's [MIT License](LICENSE).
+普通问题请使用 GitHub Issue 模板。涉及安全的问题按 [安全政策](SECURITY.md) 私下报告。贡献内容遵循项目的 [MIT 许可证](LICENSE)。

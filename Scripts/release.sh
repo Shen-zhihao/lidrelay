@@ -1,19 +1,17 @@
 #!/usr/bin/env bash
 #
-# Build a release, sign it with Developer ID, have Apple notarize it, then zip it,
-# EdDSA-sign the zip, and (re)generate the Sparkle appcast. Afterwards upload the
-# zip to a GitHub release and commit appcast.xml —
-# raw.githubusercontent.com/.../appcast.xml is the app's SUFeedURL.
+# Build, sign, notarize, and package LidRelay. Optionally generate a Sparkle
+# appcast using the lidrelay EdDSA key in the login keychain.
 #
 # The login keychain needs:
 #   - a "Developer ID Application" certificate of team $TEAM_ID
 #     (Xcode › Settings › Accounts › Manage Certificates… › + › Developer ID Application)
 #   - notarytool credentials saved as $NOTARY_PROFILE, once:
-#       xcrun notarytool store-credentials open-caffeine-notary \
-#           --apple-id <Apple ID> --team-id KN8CUHG7SN
-#   - Sparkle's EdDSA private key
+#       xcrun notarytool store-credentials lidrelay-notary \
+#           --apple-id <Apple ID> --team-id <TEAM_ID>
 #
-# Usage:  Scripts/release.sh
+# Usage:  TEAM_ID=<your Apple team ID> Scripts/release.sh
+#   SPARKLE_PUBLIC_KEY=<public EdDSA key>  include the GitHub update feed
 #   SIGN_IDENTITY=<SHA-1 or name>  sign with another certificate of the team
 #   SIGN_ONLY=1                    stop once the app is signed and checked
 #                                  (no notarization, zip, or appcast)
@@ -21,13 +19,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO="$(pwd)"
 
-TEAM_ID="${TEAM_ID:-KN8CUHG7SN}"
-NOTARY_PROFILE="${NOTARY_PROFILE:-open-caffeine-notary}"
+TEAM_ID="${TEAM_ID:?请设置你自己的 Apple 签名团队 TEAM_ID}"
+NOTARY_PROFILE="${NOTARY_PROFILE:-lidrelay-notary}"
 SIGN_ONLY="${SIGN_ONLY:-0}"
+RELEASE_REPOSITORY="${RELEASE_REPOSITORY:-Shen-zhihao/lidrelay}"
+SPARKLE_PUBLIC_KEY="${SPARKLE_PUBLIC_KEY:-}"
+SPARKLE_FEED_URL=""
+if [ -n "$SPARKLE_PUBLIC_KEY" ]; then
+    SPARKLE_FEED_URL="https://raw.githubusercontent.com/$RELEASE_REPOSITORY/main/appcast.xml"
+fi
 
 VERSION=$(grep 'MARKETING_VERSION' project.yml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
 DIST="$REPO/dist"
-DOWNLOAD_PREFIX="https://github.com/sapsaldog/open-caffeine/releases/download/v$VERSION/"
 
 fail() { echo "✗ $*" >&2; exit 1; }
 
@@ -49,13 +52,14 @@ fi
 echo "▸ Building Release v${VERSION}…"
 xcodegen generate >/dev/null
 # The scheme gathers test coverage, and Xcode then instruments plain builds too.
-xcodebuild -project OpenCaffeine.xcodeproj -scheme OpenCaffeine -configuration Release \
+xcodebuild -project LidRelay.xcodeproj -scheme LidRelay -configuration Release \
     -derivedDataPath "$REPO/.build/release" \
+    SPARKLE_FEED_URL="$SPARKLE_FEED_URL" SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY" \
     ENABLE_CODE_COVERAGE=NO CLANG_COVERAGE_MAPPING=NO build >/dev/null
-APP="$REPO/.build/release/Build/Products/Release/Open Caffeine.app"
-HELPER="$APP/Contents/MacOS/OpenCaffeineHelper"
+APP="$REPO/.build/release/Build/Products/Release/LidRelay.app"
+HELPER="$APP/Contents/MacOS/LidRelayHelper"
 SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
-for binary in "$APP/Contents/MacOS/Open Caffeine" "$HELPER"; do
+for binary in "$APP/Contents/MacOS/LidRelay" "$HELPER"; do
     if nm -m "$binary" | grep __llvm_profile >/dev/null; then
         fail "${binary##*/} still has code-coverage instrumentation."
     fi
@@ -91,8 +95,8 @@ done < <(find "$APP" -type f -print0)
 # The app and the lid-mode helper only talk to a peer that meets this
 # requirement (LidSleepHelper.requirement(forPeer:)).
 peer() { echo "=identifier \"$1\" and anchor apple generic and certificate leaf[subject.OU] = \"$TEAM_ID\""; }
-codesign --verify -R "$(peer com.opencaffeine.OpenCaffeine)" "$APP"
-codesign --verify -R "$(peer com.opencaffeine.OpenCaffeine.helper)" "$HELPER"
+codesign --verify -R "$(peer io.github.shen-zhihao.LidRelay)" "$APP"
+codesign --verify -R "$(peer io.github.shen-zhihao.LidRelay.helper)" "$HELPER"
 AUTHORITY=$(codesign -dvv "$APP" 2>&1)
 AUTHORITY=$(grep -m1 '^Authority=' <<<"$AUTHORITY")
 
@@ -103,8 +107,13 @@ if [ "$SIGN_ONLY" = 1 ]; then
     exit 0
 fi
 
-GEN="$REPO/.build/release/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast"
-[ -x "$GEN" ] || fail "Sparkle's generate_appcast is missing at $GEN."
+if [ -n "$SPARKLE_FEED_URL" ]; then
+    SPARKLE_TOOLS="$REPO/.build/release/SourcePackages/artifacts/sparkle/Sparkle/bin"
+    [ -x "$SPARKLE_TOOLS/generate_appcast" ] || fail "Sparkle's generate_appcast is missing."
+    PUBLIC_KEY=$("$SPARKLE_TOOLS/generate_keys" --account lidrelay -p) ||
+        fail "No Sparkle key in the lidrelay keychain account."
+    [ "$PUBLIC_KEY" = "$SPARKLE_PUBLIC_KEY" ] || fail "The Sparkle public key does not match the lidrelay keychain account."
+fi
 
 echo "▸ Notarizing (usually a few minutes)…"
 WORK=$(mktemp -d)
@@ -125,18 +134,22 @@ spctl --assess --type execute --verbose "$APP"
 
 echo "▸ Zipping app…"
 mkdir -p "$DIST"
-ZIP="$DIST/Open-Caffeine-$VERSION.zip"
+ZIP="$DIST/LidRelay-$VERSION.zip"
 rm -f "$ZIP"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
 
-echo "▸ Generating signed appcast…"
-"$GEN" --download-url-prefix "$DOWNLOAD_PREFIX" "$DIST"
-cp "$DIST/appcast.xml" "$REPO/appcast.xml"
+if [ -n "$SPARKLE_FEED_URL" ]; then
+    echo "▸ Generating signed appcast…"
+    mkdir "$WORK/appcast"
+    cp "$ZIP" "$WORK/appcast/"
+    "$SPARKLE_TOOLS/generate_appcast" --account lidrelay \
+        --download-url-prefix "https://github.com/$RELEASE_REPOSITORY/releases/download/v$VERSION/" "$WORK/appcast"
+    cp "$WORK/appcast/appcast.xml" "$REPO/appcast.xml"
+fi
 
 echo ""
 echo "✓ Built, notarized, and signed (${AUTHORITY#Authority=}): $ZIP"
-echo "  Next:"
-echo "  1) Commit project.yml, CHANGELOG.md, and appcast.xml as \"Release v$VERSION\"."
-echo "  2) Tag that commit v$VERSION, push the tag, and upload the zip:"
-echo "     gh release create v$VERSION \"$ZIP\" --verify-tag"
-echo "  3) Push main — the committed appcast.xml is what SUFeedURL serves."
+echo "  发布时给本次提交打上 v$VERSION 标签，并上传 ZIP。"
+if [ -n "$SPARKLE_FEED_URL" ]; then
+    echo "  发行版可下载后，将生成的 appcast.xml 提交并推送到 main。"
+fi

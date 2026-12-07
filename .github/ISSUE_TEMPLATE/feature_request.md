@@ -1,23 +1,15 @@
 ---
-name: Feature request
-about: Suggest an idea or improvement
-title: "[Feature] "
+name: 功能建议
+about: 提出新功能或改进建议
+title: "[建议] "
 labels: enhancement
 assignees: ""
 ---
 
-## Problem
+## 使用场景
 
-What problem are you trying to solve? What's frustrating today?
+描述你希望完成的操作，以及目前遇到的困难。
 
-## Proposed solution
+## 期望的改进
 
-What would you like to happen?
-
-## Alternatives considered
-
-Any other approaches you've thought about.
-
-## Additional context
-
-Mockups, links, or anything else that helps explain the request.
+描述你希望功能如何工作。

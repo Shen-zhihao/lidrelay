@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""100% line-coverage gate for Open Caffeine's own logic files.
+"""100% line-coverage gate for LidRelay's own logic files.
 
 Reads `xcrun xccov view --report --json` output on stdin and fails (exit 1) if any
-non-excluded source file under OpenCaffeine/ or Shared/ (code shared with the
+non-excluded source file under LidRelay/ or Shared/ (code shared with the
 root helper) is below 100% line coverage.
 
 EXCLUDE holds UI / AppKit / system-shell files whose decision logic has been
@@ -17,42 +17,39 @@ import sys
 
 EXCLUDE = {
     # @main entry + composition root: lifecycle wiring, no extractable logic left.
-    "OpenCaffeine/App/OpenCaffeineApp.swift",
-    "OpenCaffeine/App/AppDelegate.swift",
+    "LidRelay/App/LidRelayApp.swift",
+    "LidRelay/App/AppDelegate.swift",
     # AppKit menu-bar orchestration: NSStatusItem, NSPopover, Combine observers.
-    "OpenCaffeine/MenuBar/MenuBarController.swift",
+    "LidRelay/MenuBar/MenuBarController.swift",
     # SwiftUI Liquid Glass popover body: declarative view, logic in models.
-    "OpenCaffeine/MenuBar/MenuPanelView.swift",
+    "LidRelay/MenuBar/MenuPanelView.swift",
     # Borderless transparent panel host (NSPanel + click monitor) for the popover.
-    "OpenCaffeine/MenuBar/MenuPanelController.swift",
+    "LidRelay/MenuBar/MenuPanelController.swift",
     # Coffee glyph Canvas views + ImageRenderer template + picker (view shell).
-    "OpenCaffeine/MenuBar/CoffeeGlyph.swift",
+    "LidRelay/MenuBar/CoffeeGlyph.swift",
     # NSAlert modal presenter: runModal() blocks the test runner.
-    "OpenCaffeine/MenuBar/CustomDurationPrompt.swift",
-    "OpenCaffeine/MenuBar/LidModePrompt.swift",
+    "LidRelay/MenuBar/CustomDurationPrompt.swift",
+    "LidRelay/MenuBar/LidModePrompt.swift",
     # Standard AppKit "About" panel presentation.
-    "OpenCaffeine/Resources/AboutPanel.swift",
+    "LidRelay/Resources/AboutPanel.swift",
     # Declarative design tokens (fonts, radii) — no logic.
-    "OpenCaffeine/Resources/Theme.swift",
+    "LidRelay/Resources/Theme.swift",
     # SwiftUI view bodies: declarative; logic lives in *Actions / *Formatter / *Model.
-    "OpenCaffeine/Settings/PreferencesScene.swift",
-    "OpenCaffeine/Settings/GeneralSettingsView.swift",
-    "OpenCaffeine/Settings/DurationSettingsView.swift",
-    "OpenCaffeine/Settings/UpdatesSettingsView.swift",
-    "OpenCaffeine/Settings/SettingsComponents.swift",
-    "OpenCaffeine/Settings/HotKeyRecorderRow.swift",
-    "OpenCaffeine/Settings/PreferencesWindowController.swift",
-    # Canvas-drawn rating faces (declarative view shell).
-    "OpenCaffeine/Settings/RatingFace.swift",
-    "OpenCaffeine/Settings/FeedbackSettingsView.swift",
+    "LidRelay/Settings/PreferencesScene.swift",
+    "LidRelay/Settings/GeneralSettingsView.swift",
+    "LidRelay/Settings/DurationSettingsView.swift",
+    "LidRelay/Settings/UpdatesSettingsView.swift",
+    "LidRelay/Settings/SettingsComponents.swift",
+    "LidRelay/Settings/HotKeyRecorderRow.swift",
+    "LidRelay/Settings/PreferencesWindowController.swift",
     # Thin OS-API shims: IOKit / SMAppService / KeyboardShortcuts / NSWorkspace.
-    "OpenCaffeine/Services/SystemAdapters.swift",
-    "OpenCaffeine/Services/SystemBatteryProvider.swift",
-    "OpenCaffeine/Services/ScreenSaverLauncher.swift",
+    "LidRelay/Services/SystemAdapters.swift",
+    "LidRelay/Services/SystemBatteryProvider.swift",
+    "LidRelay/Services/ScreenSaverLauncher.swift",
     # Lid mode shells: SMAppService + NSXPCConnection to the root helper, and IOKit
     # clamshell notifications + CoreGraphics display list. Logic: LidSleepController.
-    "OpenCaffeine/Services/LidSleepHelperClient.swift",
-    "OpenCaffeine/Services/LidMonitor.swift",
+    "LidRelay/Services/LidSleepHelperClient.swift",
+    "LidRelay/Services/LidMonitor.swift",
     # Shared with the root helper: the XPC protocol + Security code-signing lookups,
     # and the IOKit root-domain reads (SleepDisabled, clamshell). The helper's rules
     # live in SleepHelperCore and PMSetSleepControl (tested).
@@ -60,15 +57,13 @@ EXCLUDE = {
     "Shared/Clamshell.swift",
     "Shared/RootDomain.swift",
     # Sparkle updater wrapper (SPUStandardUpdaterController).
-    "OpenCaffeine/Services/UpdaterService.swift",
-    # Usero feedback URLSession orchestration over tested transport builders/parsers.
-    "OpenCaffeine/Services/FeedbackService.swift",
+    "LidRelay/Services/UpdaterService.swift",
 }
 
 
 def main():
     repo = os.environ.get("REPO", os.getcwd())
-    src_prefixes = tuple(os.path.join(repo, folder) + os.sep for folder in ("OpenCaffeine", "Shared"))
+    src_prefixes = tuple(os.path.join(repo, folder) + os.sep for folder in ("LidRelay", "Shared"))
     report = json.load(sys.stdin)
 
     failures = []
