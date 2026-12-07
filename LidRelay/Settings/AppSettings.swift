@@ -50,7 +50,7 @@ final class AppSettings: ObservableObject {
     /// Settings live in `defaults`. The app uses `.standard`; tests pass a
     /// throwaway suite so they never touch the real preferences.
     init(defaults store: UserDefaults = .standard) {
-        _iconStyleRaw = AppStorage(wrappedValue: MenuBarIconStyle.coffeeType1.rawValue, Key.iconStyle, store: store)
+        _iconStyleRaw = AppStorage(wrappedValue: MenuBarIconStyle.clamshell.rawValue, Key.iconStyle, store: store)
         _startAtLogin = AppStorage(wrappedValue: false, Key.startAtLogin, store: store)
         _showIconInDock = AppStorage(wrappedValue: false, Key.showIconInDock, store: store)
         _showInstructionMessage = AppStorage(wrappedValue: false, Key.showInstructionMessage, store: store)
@@ -75,7 +75,7 @@ final class AppSettings: ObservableObject {
     }
 
     var iconStyle: MenuBarIconStyle {
-        get { MenuBarIconStyle(rawValue: iconStyleRaw) ?? .coffeeType1 }
+        get { MenuBarIconStyle(rawValue: iconStyleRaw) ?? .clamshell }
         set { iconStyleRaw = newValue.rawValue }
     }
 

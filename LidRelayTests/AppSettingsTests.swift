@@ -14,7 +14,7 @@ final class AppSettingsTests: XCTestCase {
 
     func testDefaultsMatchSpec() {
         let settings = AppSettings(defaults: store.defaults)
-        XCTAssertEqual(settings.iconStyleRaw, MenuBarIconStyle.coffeeType1.rawValue)
+        XCTAssertEqual(settings.iconStyleRaw, MenuBarIconStyle.clamshell.rawValue)
         XCTAssertFalse(settings.startAtLogin)
         XCTAssertFalse(settings.showIconInDock)
         XCTAssertFalse(settings.showInstructionMessage)
@@ -62,16 +62,16 @@ final class AppSettingsTests: XCTestCase {
 
     func testIconStyleGetAndSet() {
         let settings = AppSettings(defaults: store.defaults)
-        XCTAssertEqual(settings.iconStyle, .coffeeType1)
-        settings.iconStyle = .coffeeType3
+        XCTAssertEqual(settings.iconStyle, .clamshell)
+        settings.iconStyle = .pulse
         XCTAssertEqual(settings.iconStyleRaw, "coffeeType3")
-        XCTAssertEqual(settings.iconStyle, .coffeeType3)
+        XCTAssertEqual(settings.iconStyle, .pulse)
     }
 
     func testIconStyleFallsBackOnUnknownRawValue() {
         let settings = AppSettings(defaults: store.defaults)
         settings.iconStyleRaw = "not-a-real-style"
-        XCTAssertEqual(settings.iconStyle, .coffeeType1)
+        XCTAssertEqual(settings.iconStyle, .clamshell)
     }
 
     func testAppearanceModeGetAndSet() {

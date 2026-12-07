@@ -171,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let alert = NSAlert()
         alert.messageText = "续行正在菜单栏运行"
         alert.informativeText = """
-        点击菜单栏的咖啡杯图标，打开面板后即可开启保活。
+        点击菜单栏的续行图标，打开面板后即可开启保活。
         你也可以在设置中指定全局快捷键，快速开启或停止保活。
         """
         alert.addButton(withTitle: "好")

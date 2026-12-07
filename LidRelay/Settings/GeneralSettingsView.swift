@@ -35,10 +35,10 @@ struct GeneralSettingsView: View {
                 SettingsGroup {
                     SettingsRow(
                         "菜单栏图标",
-                        subtitle: "选择菜单栏中显示的咖啡杯样式。",
+                        subtitle: "选择续行在菜单栏中的图标样式。",
                         first: true
                     ) {
-                        CoffeeGlyphPicker(selection: appearanceBinding)
+                        MenuBarGlyphPicker(selection: appearanceBinding)
                     }
                     SettingsRow("全局快捷键") {
                         KeyboardShortcuts.Recorder(for: .toggleCaffeine)

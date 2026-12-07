@@ -69,13 +69,11 @@ struct MenuPanelView: View {
             Button(action: toggle) {
                 ZStack {
                     ProgressRing(progress: session.state.progressShown(now: clock.now), size: 120, lineWidth: 6)
-                    CupBadge(active: active)
+                    WakeBadge(style: settings.iconStyle, active: active)
                 }
             }
             .buttonStyle(.plain)
             .focusable(false)
-            // The cup is an on/off control drawn as artwork: present it to
-            // VoiceOver as a named switch instead of an unlabeled button.
             .accessibilityRepresentation {
                 Toggle("保持唤醒", isOn: Binding(get: { active }, set: { _ in toggle() }))
                     .toggleStyle(.switch)
@@ -98,7 +96,7 @@ struct MenuPanelView: View {
     }
 
     private var subtitle: String {
-        guard active else { return "点按咖啡杯开启保活" }
+        guard active else { return "点按中央图标开启保活" }
         return isForever ? "持续保活 · 不限时" : "剩余保活时间"
     }
 
@@ -256,47 +254,12 @@ struct ProgressRing: View {
     }
 }
 
-/// The prototype's line-art cup glyph (ported from the design's `cup` SVG path,
-/// 20×20 viewBox): a mug body + handle, drawn stroked rather than filled.
-struct CupShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let scale = min(rect.width, rect.height) / 20
-        func pt(_ unitX: CGFloat, _ unitY: CGFloat) -> CGPoint {
-            CGPoint(x: unitX * scale, y: unitY * scale)
-        }
-        var path = Path()
-        // Cup body: flat top, straight sides, rounded bottom.
-        path.move(to: pt(4, 8))
-        path.addLine(to: pt(15, 8))
-        path.addLine(to: pt(15, 12.5))
-        path.addQuadCurve(to: pt(10.5, 17), control: pt(15, 17))
-        path.addLine(to: pt(8.5, 17))
-        path.addQuadCurve(to: pt(4, 12.5), control: pt(4, 17))
-        path.addLine(to: pt(4, 8))
-        path.closeSubpath()
-        // Handle loop on the right.
-        path.move(to: pt(15, 9.5))
-        path.addLine(to: pt(17, 9.5))
-        path.addQuadCurve(to: pt(17, 13.9), control: pt(19.2, 11.7))
-        path.addLine(to: pt(15, 13.9))
-        // Two steam wisps above the cup.
-        path.move(to: pt(7, 2.5))
-        path.addCurve(to: pt(7, 5), control1: pt(6.3, 3.3), control2: pt(6.3, 4.2))
-        path.move(to: pt(10.5, 2.5))
-        path.addCurve(to: pt(10.5, 5), control1: pt(9.8, 3.3), control2: pt(9.8, 4.2))
-        return path
-    }
-}
-
-private struct CupBadge: View {
+private struct WakeBadge: View {
+    let style: MenuBarIconStyle
     let active: Bool
     var body: some View {
-        CupShape()
-            .stroke(
-                active ? Color.accentColor : Color.secondary,
-                style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
-            )
-            .frame(width: 46, height: 46)
+        MenuBarGlyph(style: style, tint: active ? .accentColor : .secondary)
+            .frame(width: 52, height: 52)
             .frame(width: 90, height: 90)
             .background(
                 Circle().fill(active ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.06))

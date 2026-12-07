@@ -1,12 +1,12 @@
 {
   "images" : [
     {
-      "filename" : "tahoe-256.png",
+      "filename" : "lidrelay-256.png",
       "idiom" : "universal",
       "scale" : "1x"
     },
     {
-      "filename" : "tahoe-512.png",
+      "filename" : "lidrelay-512.png",
       "idiom" : "universal",
       "scale" : "2x"
     },

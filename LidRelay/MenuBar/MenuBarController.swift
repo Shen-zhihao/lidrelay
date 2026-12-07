@@ -64,11 +64,12 @@ final class MenuBarController: NSObject {
         guard let button = statusItem.button else { return }
         button.action = #selector(togglePanel)
         button.target = self
+        button.toolTip = "续行"
         updateMenuBarImage()
     }
 
     private func updateMenuBarImage() {
-        statusItem.button?.image = CoffeeGlyphRenderer.image(settings.iconStyle)
+        statusItem.button?.image = MenuBarGlyphRenderer.image(settings.iconStyle)
     }
 
     func closePanel() {

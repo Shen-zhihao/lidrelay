@@ -29,8 +29,8 @@ final class GeneralSettingsActionsTests: XCTestCase {
 
     func testSetIconStyleUpdatesSettings() {
         let harness = makeHarness()
-        harness.actions.setIconStyle(.coffeeType2)
-        XCTAssertEqual(harness.settings.iconStyle, .coffeeType2)
+        harness.actions.setIconStyle(.play)
+        XCTAssertEqual(harness.settings.iconStyle, .play)
     }
 
     func testSetStartAtLoginEnablesAndSyncsLoginItem() {

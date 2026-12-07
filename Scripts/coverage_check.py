@@ -25,8 +25,8 @@ EXCLUDE = {
     "LidRelay/MenuBar/MenuPanelView.swift",
     # Borderless transparent panel host (NSPanel + click monitor) for the popover.
     "LidRelay/MenuBar/MenuPanelController.swift",
-    # Coffee glyph Canvas views + ImageRenderer template + picker (view shell).
-    "LidRelay/MenuBar/CoffeeGlyph.swift",
+    # Glyph Canvas views + ImageRenderer template + picker (view shell).
+    "LidRelay/MenuBar/MenuBarGlyph.swift",
     # NSAlert modal presenter: runModal() blocks the test runner.
     "LidRelay/MenuBar/CustomDurationPrompt.swift",
     "LidRelay/MenuBar/LidModePrompt.swift",
