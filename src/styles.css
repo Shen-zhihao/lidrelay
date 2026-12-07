@@ -1,0 +1,313 @@
+:root {
+    font-family:
+        -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei",
+        system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 450;
+    line-height: 1.4;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    color-scheme: light dark;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+}
+
+button,
+input,
+select {
+    font: inherit;
+}
+
+button {
+    color: inherit;
+    cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled {
+    cursor: default;
+    opacity: 0.58;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+h1,
+h2,
+p {
+    margin: 0;
+}
+
+svg {
+    flex-shrink: 0;
+    stroke-width: 1.85;
+}
+
+.app-window {
+    --background: #f4f6f8;
+    --surface: #fff;
+    --hover: #edf2f5;
+    --text: #172836;
+    --muted: #566c7c;
+    --border: #d9e2e8;
+    --accent: #166572;
+    --accent-hover: #104e5a;
+    --on-accent: #fff;
+    --accent-soft: #deedf0;
+    --focus: #287c8d;
+    --hero: #eaf1f6;
+    --hero-border: #d5e1e9;
+    --hero-active: #deeff0;
+    --hero-active-border: #badade;
+    --switch-off: #a9b9c5;
+    --switch-knob: #fff;
+    --danger: #9e3425;
+    --danger-soft: #fceeea;
+    --shadow: 0 14px 45px #1328382b;
+    --space: 18px;
+    color: var(--text);
+    color-scheme: light;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    background: var(--background);
+}
+
+@media (prefers-color-scheme: dark) {
+    .app-window:not([data-appearance="light"]) {
+        --background: #1c262e;
+        --surface: #24323d;
+        --hover: #2d3d48;
+        --text: #eef4f7;
+        --muted: #acbecb;
+        --border: #394b58;
+        --accent: #8adee2;
+        --accent-hover: #b4edf0;
+        --on-accent: #122a30;
+        --accent-soft: #2f4c54;
+        --focus: #81d2de;
+        --hero: #283945;
+        --hero-border: #3a4d5a;
+        --hero-active: #28464e;
+        --hero-active-border: #3c646b;
+        --switch-off: #546a77;
+        --switch-knob: #e8f2f6;
+        --danger: #ffbba9;
+        --danger-soft: #492f2d;
+        --shadow: 0 14px 45px #0006;
+        color-scheme: dark;
+    }
+}
+
+.app-window[data-appearance="dark"] {
+    --background: #1c262e;
+    --surface: #24323d;
+    --hover: #2d3d48;
+    --text: #eef4f7;
+    --muted: #acbecb;
+    --border: #394b58;
+    --accent: #8adee2;
+    --accent-hover: #b4edf0;
+    --on-accent: #122a30;
+    --accent-soft: #2f4c54;
+    --focus: #81d2de;
+    --hero: #283945;
+    --hero-border: #3a4d5a;
+    --hero-active: #28464e;
+    --hero-active-border: #3c646b;
+    --switch-off: #546a77;
+    --switch-knob: #e8f2f6;
+    --danger: #ffbba9;
+    --danger-soft: #492f2d;
+    --shadow: 0 14px 45px #0006;
+    color-scheme: dark;
+}
+
+.window-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 0 0 auto;
+    min-height: 64px;
+    padding: 10px var(--space) 9px;
+}
+
+.brand,
+.window-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.brand img {
+    display: block;
+    object-fit: contain;
+}
+
+.window-header h1 {
+    font-size: 19px;
+    font-weight: 690;
+    letter-spacing: -0.015em;
+}
+
+.window-content {
+    overflow: auto;
+    flex: 1;
+    min-height: 0;
+    scrollbar-width: thin;
+}
+
+.loading-view {
+    flex: 1;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 12px;
+    padding: var(--space);
+    color: var(--muted);
+    text-align: center;
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    min-height: 34px;
+    padding: 6px 12px;
+    background: transparent;
+    font-weight: 630;
+    white-space: nowrap;
+}
+
+.header-button,
+.secondary {
+    border-color: var(--border);
+    background: var(--surface);
+}
+
+.header-button {
+    min-height: 32px;
+    padding-inline: 9px;
+}
+
+.button:enabled:hover {
+    background: var(--hover);
+}
+
+.button.primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.button.primary:enabled:hover {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+}
+
+.button.icon-button {
+    min-height: 30px;
+    min-width: 30px;
+    padding: 4px;
+    color: var(--muted);
+}
+
+.back-button {
+    margin-inline-start: -5px;
+}
+
+.error-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    flex: 0 0 auto;
+    margin: 0 var(--space) 10px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    padding: 3px 5px 3px 10px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    overflow-wrap: anywhere;
+}
+
+.section-heading {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 660;
+}
+
+.control-group {
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--surface);
+}
+
+.control-group > * + * {
+    border-top: 1px solid var(--border);
+}
+
+.control-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 42px;
+    padding: 7px 11px;
+}
+
+.help-text {
+    font-size: 11px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+}
+
+.text-input,
+.select-input {
+    min-height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 8px;
+    background: var(--surface);
+    color: var(--text);
+}
+
+.text-input {
+    width: 100%;
+}
+
+.text-input:disabled,
+.select-input:disabled {
+    background: var(--background);
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 7px;
+}
+
+@media (max-width: 355px) {
+    .app-window {
+        --space: 13px;
+    }
+}

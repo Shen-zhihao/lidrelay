@@ -1,10 +1,9 @@
-# Xcode
+# Local builds and IDE files
 build/
 DerivedData/
 *.xcuserstate
 *.xcuserdatad/
 xcuserdata/
-LidRelay.xcodeproj/
 *.xcworkspace/
 
 # SPM
@@ -12,8 +11,14 @@ LidRelay.xcodeproj/
 .build/
 Package.resolved
 
-# Release artifacts (appcast.xml is committed; built zips are not)
+# Release artifacts
 dist/
 
 # macOS
 .DS_Store
+
+# RelayNest desktop builds
+node_modules/
+web-dist/
+src-tauri/target/
+src-tauri/gen/schemas/

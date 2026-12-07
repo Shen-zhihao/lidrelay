@@ -1,0 +1,69 @@
+.control-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 100%;
+    padding: 0 var(--space) 12px;
+}
+
+.lid-status {
+    padding: 0 11px 8px 36px;
+    margin-top: -3px;
+}
+
+.lid-status:empty {
+    display: none;
+}
+
+.lid-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 0 11px 6px 36px;
+}
+
+.text-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 24px;
+    border: 0;
+    border-radius: 3px;
+    padding: 2px 0;
+    background: transparent;
+    color: var(--accent);
+    font-size: 11px;
+    text-align: left;
+}
+
+.text-button:enabled:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.shortcut-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.shortcut-actions .button {
+    flex: 1;
+}
+
+.control-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: auto;
+}
+
+.quit-button {
+    padding-inline: 4px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.shortcut-actions svg,
+.quit-button svg {
+    color: var(--muted);
+}

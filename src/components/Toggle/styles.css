@@ -1,0 +1,43 @@
+.toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.toggle-label svg {
+    color: var(--muted);
+}
+
+.toggle-input {
+    appearance: none;
+    position: relative;
+    flex: 0 0 auto;
+    margin: 0;
+    border: 0;
+    border-radius: 10px;
+    width: 32px;
+    height: 18px;
+    cursor: pointer;
+    background: var(--switch-off);
+}
+
+.toggle-input:checked {
+    background: var(--accent);
+}
+
+.toggle-input::before {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    width: 12px;
+    height: 12px;
+    top: 3px;
+    left: 3px;
+    background: var(--switch-knob);
+}
+
+.toggle-input:checked::before {
+    transform: translateX(14px);
+    background: var(--on-accent);
+}

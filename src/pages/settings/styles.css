@@ -1,0 +1,109 @@
+.settings-content {
+    display: grid;
+    gap: 16px;
+    padding: 0 var(--space) 14px;
+}
+
+.settings-content h2 {
+    margin-bottom: 7px;
+}
+
+.setting-options {
+    position: relative;
+    min-width: 0;
+    margin: 0;
+    border: 0;
+    padding: 31px 10px 9px;
+}
+
+.setting-options legend {
+    position: absolute;
+    inset: 9px auto auto 11px;
+}
+
+.segment-group {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    border-radius: 7px;
+    padding: 3px;
+    background: var(--background);
+}
+
+.segment {
+    position: relative;
+    display: grid;
+    place-items: stretch;
+    min-width: 0;
+    border-radius: 5px;
+}
+
+.segment span {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    min-height: 26px;
+    border: 1px solid transparent;
+    border-radius: inherit;
+    padding: 3px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 560;
+}
+
+.segment input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.segment:has(input:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.segment input:checked + span {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.segment input:disabled + span {
+    opacity: 0.58;
+}
+
+.setting-row select {
+    flex: 0 0 auto;
+    min-width: 83px;
+}
+
+.setting-row small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.hotkey-setting {
+    display: grid;
+    gap: 5px;
+    padding: 9px 11px;
+}
+
+.hotkey-setting .text-input {
+    font-size: 12px;
+}
+
+.hotkey-setting .text-input::placeholder {
+    color: var(--muted);
+    opacity: 0.84;
+}
+
+.hotkey-error {
+    color: var(--danger);
+}

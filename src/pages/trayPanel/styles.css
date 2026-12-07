@@ -1,0 +1,56 @@
+html[data-tray-window],
+html[data-tray-window] body,
+html[data-tray-window] #root {
+    background: transparent;
+}
+
+.app-window.tray-panel {
+    --space: 14px;
+    border-radius: 13px;
+    overflow: hidden;
+}
+
+.tray-panel .window-header {
+    min-height: 56px;
+    padding-block: 8px;
+}
+
+.tray-panel .window-header h1 {
+    font-size: 17px;
+}
+
+.tray-panel-content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 var(--space) 10px;
+}
+
+.tray-panel-content > * {
+    flex-shrink: 0;
+}
+
+.tray-panel-content .error-banner {
+    margin: 0;
+}
+
+.tray-lid-status {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.tray-panel-footer {
+    border-top: 1px solid var(--border);
+    padding: 8px var(--space) 10px;
+}
+
+.tray-open-button {
+    width: 100%;
+}

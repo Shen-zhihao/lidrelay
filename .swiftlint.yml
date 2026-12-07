@@ -1,8 +1,8 @@
 included:
-  - LidRelay
-  - LidRelayHelper
-  - LidRelayTests
-  - Shared
+  - native/macos/Package.swift
+  - native/macos/Sources
+  - native/macos/Tests
+  - native/macos/helper
 
 file_length:
   warning: 400

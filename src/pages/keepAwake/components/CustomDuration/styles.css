@@ -1,0 +1,36 @@
+.custom-dialog {
+    width: min(300px, calc(100% - 32px));
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 17px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow);
+}
+
+.custom-dialog::backdrop {
+    background: #14232e75;
+}
+
+.custom-dialog h2 {
+    margin-bottom: 14px;
+    font-size: 17px;
+}
+
+.input-label {
+    display: block;
+    margin-bottom: 5px;
+}
+
+.custom-dialog p {
+    min-height: 17px;
+    margin-top: 5px;
+}
+
+.input-error {
+    color: var(--danger);
+}
+
+.custom-dialog .form-actions {
+    margin-top: 12px;
+}

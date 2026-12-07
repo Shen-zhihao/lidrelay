@@ -1,0 +1,33 @@
+.durations h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.duration-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.duration-button {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    min-height: 32px;
+    padding: 4px 1px;
+    background: var(--surface);
+    font-size: 12px;
+    font-weight: 540;
+}
+
+.duration-button:enabled:hover {
+    background: var(--hover);
+}
+
+.duration-button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 700;
+}

@@ -1,78 +1,60 @@
-# 续行（LidRelay）
+# 续流（RelayNest）
 
-续行是一个 macOS 菜单栏工具。它能让 MacBook 在合盖后保持唤醒，让已经在本机运行的 Codex、构建和下载任务继续执行。
+续流是一个托盘保活工具。设置保活时长后，正在本机运行的 Codex、构建和下载任务可以在系统空闲时继续执行。macOS 版还支持关屏和合盖保活。
 
-## 合盖后继续跑 Codex
+## 使用
 
-1. 启动 Codex 任务。点开菜单栏的续行图标，选好保活时长，再点面板中央的图标开始保活。
-2. 打开「合盖后保持唤醒」。首次使用时，按提示打开「系统设置 → 通用 → 登录项与扩展」，允许续行（LidRelay）的后台项目。
-3. 合盖前可运行 `pmset -g | grep SleepDisabled`。看到 `SleepDisabled` 为 `1`，表示合盖保活已生效。
-4. 任务完成后，结束保活会话或关闭「合盖后保持唤醒」，Mac 会恢复正常的睡眠行为。
+- 在 macOS 上，点击菜单栏图标后，保活面板会在图标下方展开。点「打开续流」可进入完整窗口。其他桌面平台可通过系统托盘打开续流。
+- 选择时长并开启保活。也可以在设置中指定全局快捷键。
+- MacBook 上如需合盖，请在完整窗口开启「合盖后保持唤醒」。首次使用时，点击「注册后台项目」，再前往「系统设置 → 通用 → 登录项与扩展」允许续流的后台辅助程序。
+- 合盖前可用 `pmset -g | grep SleepDisabled` 确认系统状态。显示 `1` 时，合盖保活已生效。结束会话或退出后，辅助程序会恢复睡眠设置。
+- 保活期间请让电脑保持通风。使用电池时电量低于 20%，或 macOS 报告温度过高，合盖保活会暂停。
 
-合盖保活仅在会话期间生效。macOS 报告温度过高，或使用电池时电量低于 20%，续行会暂停合盖保活。合盖保活期间请把 Mac 放在通风处。如果此前用过其他合盖保活工具，请先结束那些工具的保活会话。
+## 开发与打包
 
-## 功能
+续流由 Tauri 2、React、TypeScript 和 Rust 构建。Rust 管理会话、托盘和设置。macOS 通过 Swift 桥接电源管理和已签名的合盖辅助程序。Windows 和 Linux 使用系统保活接口，合盖入口按平台能力显示。
 
-- 预设时长覆盖 5 分钟到 12 小时，也可输入自定义时长或选择不限时。
-- 可单独设置屏幕常亮，或立即关闭屏幕并让 Mac 继续运行。
-- 支持菜单栏倒计时、全局快捷键、登录时启动和低电量结束会话。
-
-## 安装与构建
-
-需要 Apple 芯片 Mac 和 macOS 26（Tahoe）或更新版本。签名安装包发布后可在 [GitHub 发行版](https://github.com/Shen-zhihao/lidrelay/releases) 下载，解压后将 `LidRelay.app` 移到「应用程序」。
-
-从源码构建需要 Xcode 26 或更新版本。`LidRelay.xcodeproj` 由 `project.yml` 生成，修改项目配置后重新运行 `xcodegen generate`。
+需要 Rust、Node.js 22.12+、pnpm 12 和平台依赖。macOS 版需要 Xcode 26+ 构建，支持 macOS 26 及更新版本。 [Tauri 环境依赖](https://v2.tauri.app/start/prerequisites/)
 
 ```bash
-brew install xcodegen swiftlint
-xcodegen generate
-xcodebuild -project LidRelay.xcodeproj -scheme LidRelay -configuration Release \
-  -derivedDataPath .build/local build
-open .build/local/Build/Products/Release/LidRelay.app
+pnpm install --frozen-lockfile
+pnpm tauri dev
+pnpm tauri build
 ```
 
-以上命令生成临时签名的构建，可用来测试菜单栏功能。合盖保活需要应用和后台辅助程序使用同一 Apple 团队的证书签名，并由用户在系统设置中授权。具备 Developer ID 证书时，可用 `TEAM_ID=你的团队ID SIGN_ONLY=1 Scripts/release.sh` 生成并检查本机签名构建。
-
-日常开发可以将构建命令中的 `-configuration Release` 改为 `-configuration Debug`。
+打包时，macOS 辅助程序会随 `.app` 构建。验证合盖保活时，主程序与辅助程序需使用同一 Apple 团队的证书签名，并将应用安装到「应用程序」。签名打包时通过 `APPLE_SIGNING_IDENTITY` 指定签名身份。向其他用户分发时，需准备 Developer ID 和公证凭据。 [Tauri macOS 签名与公证](https://v2.tauri.app/distribute/sign/macos/)
 
 ## 测试
 
 ```bash
-xcodegen generate
-xcodebuild -project LidRelay.xcodeproj -scheme LidRelay -destination 'platform=macOS' test
-Scripts/coverage-gate.sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+cargo test --locked --manifest-path src-tauri/Cargo.toml
 ```
 
-覆盖率检查要求业务逻辑文件达到 100% 行覆盖率。视图和系统接口包装的豁免清单位于 [Scripts/coverage_check.py](Scripts/coverage_check.py)。
+macOS 原生逻辑位于 `native/macos`。使用 SwiftLint、Swift Package Manager 和 Python 3 运行原生检查。
 
-## 发布
+```bash
+swiftlint lint
+Scripts/test-macos.sh
+```
 
-更新 `project.yml` 的版本与构建号，然后用自己的 Developer ID 证书及公证凭据运行 `TEAM_ID=你的团队ID Scripts/release.sh`。脚本将签名、公证后的 ZIP 写入 `dist/`，可上传到对应版本的 GitHub 发行版。公证凭据的配置方式见 [Scripts/release.sh](Scripts/release.sh)。
-
-源码构建默认关闭自动更新。发布时如需启用，用 Sparkle 的 `generate_keys --account lidrelay` 在钥匙串中准备签名密钥，将对应公钥通过 `SPARKLE_PUBLIC_KEY` 传给发布脚本。发行版可下载后，再把生成的 `appcast.xml` 提交到 `main`。
-
-## 合盖保活原理
-
-菜单栏会话通过 macOS 电源断言阻止空闲休眠。MacBook 合盖时，授权后的后台程序会临时禁用系统睡眠。应用和后台程序会校验对方的签名身份。保活结束后，后台程序恢复休眠设置。应用退出、崩溃和辅助程序重启时也会触发恢复。
+测试脚本会输出 SwiftPM 覆盖率报告路径，并要求电源监测、合盖策略和睡眠恢复相关的五个 Swift 逻辑文件达到 100% 行覆盖率。应用包中的辅助程序位置及系统授权需使用签名构建验证。若希望推送前自动运行 Swift 测试，可在当前仓库执行 `git config core.hooksPath Scripts/hooks`。
 
 ## 参与贡献
 
-- 从 `main` 创建分支，让每个拉取请求只处理一项改动。
-- 提交前运行 `swiftlint` 和 `Scripts/coverage-gate.sh`。
-- Swift 文件最多 500 行。遵循所在目录已有的组织和命名方式。
-- 涉及用户体验的改动请补充[未发布记录](#未发布)。
-
-普通问题请使用 GitHub Issue 模板。请通过私密渠道报告安全问题。[安全政策](.github/SECURITY.md) · [行为准则](.github/CODE_OF_CONDUCT.md)
+从 `main` 创建分支，提交前通过上面的验证。普通问题使用 GitHub Issue 模板，安全问题通过私密渠道报告。 [安全政策](.github/SECURITY.md) · [行为准则](.github/CODE_OF_CONDUCT.md)
 
 ## 更新记录
 
-### 未发布
+### 0.0.1
 
-- 更新续行的应用图标，面板中央图标随三种菜单栏样式同步切换。
-- 将应用改名为续行（LidRelay），提供简体中文界面和使用文档。
-- 使用独立的应用和合盖辅助程序标识，保留定时保活、关屏保活和合盖保活。
-- 将反馈入口迁到本项目的 GitHub 仓库，自动更新可在签名发布时启用。
+- 更名为续流（RelayNest），迁移到 Tauri 2，并重绘应用图标和三种托盘图标。
+- 保活界面改用 React 和 TypeScript，Rust 管理计时、设置和系统托盘。
+- 设置在修改后直接生效，快捷键在按回车或离开输入框时应用。
 
 ## 开源许可
 
-本项目及贡献内容均按 MIT 许可证发布。[MIT 许可证](LICENSE)
+本项目及贡献内容按 [MIT 许可证](LICENSE) 发布。

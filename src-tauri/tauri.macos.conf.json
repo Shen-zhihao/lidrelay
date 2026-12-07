@@ -1,0 +1,14 @@
+{
+  "build": {
+    "beforeBundleCommand": "bash native/macos/build-helper.sh"
+  },
+  "bundle": {
+    "macOS": {
+      "minimumSystemVersion": "26.0",
+      "files": {
+        "MacOS/RelayNestHelper": "../build/relaynest-macos/RelayNestHelper",
+        "Library/LaunchDaemons/io.github.shen-zhihao.RelayNest.helper.plist": "../native/macos/io.github.shen-zhihao.RelayNest.helper.plist"
+      }
+    }
+  }
+}
