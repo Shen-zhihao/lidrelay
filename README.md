@@ -10,6 +10,21 @@
 - 合盖前可用 `pmset -g | grep SleepDisabled` 确认系统状态。显示 `1` 时，合盖保活已生效。结束会话或退出后，辅助程序会恢复睡眠设置。
 - 保活期间请让电脑保持通风。使用电池时电量低于 20%，或 macOS 报告温度过高，合盖保活会暂停。
 
+## 本地模型网关
+
+在完整窗口打开「设置 → 本地网关」。创建本机令牌，添加 API Key 供应商和模型别名，或通过系统浏览器授权 ChatGPT 套餐，再启用网关。默认 API 地址为 `http://127.0.0.1:48445/v1`。关闭窗口后网关继续运行，退出续流时停止。
+
+「客户端接入」提供配置预览、应用和撤销。Codex CLI 0.134 及以上版本可用 `codex --profile relaynest`，在启动客户端的终端设置 `RELAYNEST_GATEWAY_TOKEN`。Claude Code 和 OpenCode 1.x 可使用续流生成的接入脚本。macOS 上的 Codex 桌面接入为预览，仅面向本地会话，应用配置后需要重启 Codex。
+
+网关支持原生 Responses、Messages 和 Chat Completions。Messages 和 Chat Completions 可把文本与本地函数工具请求转发给 Responses 上游。路由组按成员顺序使用同一种计费方式。 [实施与验收记录](docs/superpowers/plans/2026-12-07-relaynest-local-gateway.md#实施与验收记录)
+
+### 订阅与第三方接入
+
+- **Codex / ChatGPT**：可直接使用 OpenAI API Key，或通过「Sign in with ChatGPT」授权官方套餐。套餐账号和 API Key 共用同一个本机网关。
+- **Claude Code**：上游使用 Anthropic 官方 API Key、云服务，或兼容 Messages 的第三方地址。续流不读取、复制或转用 Claude Pro/Max 的本地登录凭据；消费者订阅没有面向第三方网关的公开授权接口。
+- **OpenCode / 其他 OpenAI 兼容客户端**：在供应商页选择预设或填写自定义基地址，使用 Chat Completions 协议。常见第三方供应商的地址已内置为预设，密钥仍需在页面输入并保存到系统凭据库。
+- **用量**：页面按本次运行累计请求数、完成率、平均耗时、输入/输出 Token，并拆分到供应商和模型。上游未返回 Token 时显示「未知」，不会按 0 计入。
+
 ## 开发与打包
 
 续流由 Tauri 2、React、TypeScript 和 Rust 构建。Rust 管理会话、托盘和设置。macOS 通过 Swift 桥接电源管理和已签名的合盖辅助程序。Windows 和 Linux 使用系统保活接口，合盖入口按平台能力显示。

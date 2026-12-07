@@ -1,4 +1,5 @@
 // 编辑外观、菜单栏、保活默认值和系统集成设置。
+import { ChevronRight, Globe } from "lucide-react";
 import { useState } from "react";
 import { Toggle } from "@/components/Toggle";
 import { durationPresets } from "@/data/durations";
@@ -6,13 +7,18 @@ import type {
     RelayNestCapabilities,
     RelayNestSettings,
 } from "@/domain/relayNest";
-import { appearanceOptions, batteryOptions, iconOptions } from "./data/options";
+import {
+    appearanceOptions,
+    batteryOptions,
+    iconOptions,
+} from "@/pages/settings/data/options";
 import "./styles.css";
 
 interface SettingsProps {
     settings: RelayNestSettings;
     capabilities: RelayNestCapabilities;
     busy: boolean;
+    onOpenGateway: () => void;
     onChange: (
         settings: Partial<RelayNestSettings>,
         errorMessage?: string,
@@ -23,6 +29,7 @@ export default function Settings({
     settings,
     capabilities,
     busy,
+    onOpenGateway,
     onChange,
 }: SettingsProps) {
     const [hotkeyDraft, setHotkeyDraft] = useState<string>();
@@ -77,6 +84,16 @@ export default function Settings({
 
     return (
         <div className="settings-content" aria-busy={busy}>
+            <button
+                type="button"
+                className="button secondary settings-gateway-entry"
+                disabled={busy}
+                onClick={onOpenGateway}
+            >
+                <Globe size={16} aria-hidden="true" />
+                本地网关
+                <ChevronRight size={16} aria-hidden="true" />
+            </button>
             <section aria-labelledby="appearance-heading">
                 <h2 id="appearance-heading" className="section-heading">
                     外观与菜单栏

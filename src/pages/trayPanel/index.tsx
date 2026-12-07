@@ -1,6 +1,6 @@
 // 展示从系统状态栏打开的保活快捷面板。
 import { useEffect, useState } from "react";
-import { AppWindow, LaptopMinimal, RotateCcw, X } from "lucide-react";
+import { AppWindow, LaptopMinimal, Power, RotateCcw, X } from "lucide-react";
 import { relayNest } from "@/api/relayNest";
 import { DurationChoices } from "@/components/DurationChoices";
 import { SessionCard } from "@/components/SessionCard";
@@ -110,7 +110,7 @@ export default function TrayPanel() {
             <footer className="tray-panel-footer">
                 <button
                     type="button"
-                    className="button secondary tray-open-button"
+                    className="button secondary"
                     disabled={busy}
                     onClick={() => {
                         setHideError("");
@@ -121,6 +121,17 @@ export default function TrayPanel() {
                     }}
                 >
                     <AppWindow size={16} aria-hidden="true" /> 打开续流
+                </button>
+                <button
+                    type="button"
+                    className="button secondary"
+                    disabled={busy}
+                    onClick={() => {
+                        setHideError("");
+                        void run(relayNest.quitApp, "无法退出续流，请重试。");
+                    }}
+                >
+                    <Power size={15} aria-hidden="true" /> 退出续流
                 </button>
             </footer>
         </div>

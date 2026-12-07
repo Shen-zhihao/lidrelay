@@ -3,12 +3,15 @@ import { ArrowLeft, RotateCcw, Settings2, X } from "lucide-react";
 import { relayNest } from "@/api/relayNest";
 import { appName } from "@/data/application";
 import { useRelayNest } from "@/hooks/useRelayNest";
+import Gateway from "@/pages/gateway";
 import KeepAwake from "@/pages/keepAwake";
 import Settings from "@/pages/settings";
 
 export default function App() {
     const { state, busy, error, run, refresh, clearError } = useRelayNest();
-    const [settingsOpen, setSettingsOpen] = useState(false);
+    const [page, setPage] = useState<"keepAwake" | "settings" | "gateway">(
+        "keepAwake",
+    );
 
     return (
         <div
@@ -16,21 +19,27 @@ export default function App() {
             data-appearance={state?.settings.appearance}
         >
             <header className="window-header">
-                {settingsOpen ? (
+                {page !== "keepAwake" ? (
                     <div className="window-heading">
                         <button
                             className="button icon-button back-button"
                             type="button"
-                            aria-label="返回保活"
+                            aria-label={
+                                page === "gateway" ? "返回设置" : "返回保活"
+                            }
                             disabled={busy}
                             onClick={() => {
                                 clearError();
-                                setSettingsOpen(false);
+                                setPage(
+                                    page === "gateway"
+                                        ? "settings"
+                                        : "keepAwake",
+                                );
                             }}
                         >
                             <ArrowLeft size={18} />
                         </button>
-                        <h1>设置</h1>
+                        <h1>{page === "gateway" ? "本地网关" : "设置"}</h1>
                     </div>
                 ) : (
                     <div className="brand">
@@ -43,14 +52,14 @@ export default function App() {
                         <h1>{appName}</h1>
                     </div>
                 )}
-                {!settingsOpen && state && (
+                {page === "keepAwake" && state && (
                     <button
                         className="button header-button"
                         type="button"
                         disabled={busy}
                         onClick={() => {
                             clearError();
-                            setSettingsOpen(true);
+                            setPage("settings");
                         }}
                     >
                         <Settings2 size={16} /> 设置
@@ -73,15 +82,18 @@ export default function App() {
             )}
 
             {state ? (
-                <main
-                    className="window-content"
-                    key={settingsOpen ? "settings" : "control"}
-                >
-                    {settingsOpen ? (
+                <main className="window-content" key={page}>
+                    {page === "gateway" ? (
+                        <Gateway />
+                    ) : page === "settings" ? (
                         <Settings
                             settings={state.settings}
                             capabilities={state.capabilities}
                             busy={busy}
+                            onOpenGateway={() => {
+                                clearError();
+                                setPage("gateway");
+                            }}
                             onChange={(
                                 changes,
                                 errorMessage = "无法更新设置，请重试。",

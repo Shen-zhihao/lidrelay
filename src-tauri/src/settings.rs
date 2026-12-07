@@ -81,10 +81,14 @@ pub fn load(path: &Path) -> Result<Settings, String> {
 }
 
 pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {
+    save_json(path, settings)
+}
+
+pub fn save_json(path: &Path, data: &impl Serialize) -> io::Result<()> {
     let folder = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
     fs::create_dir_all(folder)?;
     let mut temporary = tempfile::NamedTempFile::new_in(folder)?;
-    serde_json::to_writer_pretty(&mut temporary, settings)?;
+    serde_json::to_writer_pretty(&mut temporary, data)?;
     temporary.flush()?;
     temporary.persist(path)?;
     Ok(())

@@ -47,10 +47,14 @@ html[data-tray-window] #root {
 }
 
 .tray-panel-footer {
+    display: flex;
+    gap: 8px;
     border-top: 1px solid var(--border);
     padding: 8px var(--space) 10px;
 }
 
-.tray-open-button {
-    width: 100%;
+.tray-panel-footer .button {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 8px;
 }

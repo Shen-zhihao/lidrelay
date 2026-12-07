@@ -1,9 +1,12 @@
+use crate::gateway::{
+    GatewayController, commands as gateway_commands, credentials::SystemCredentialStore,
+};
 use crate::platform;
 use crate::session::Session;
 use crate::settings::{self, Appearance, IconStyle, Settings};
 use serde::Serialize;
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
@@ -516,7 +519,13 @@ pub fn run() -> tauri::Result<()> {
 
     let app = builder
         .setup(|app| {
-            let settings_path = app.path().app_config_dir()?.join("settings.json");
+            let config_dir = app.path().app_config_dir()?;
+            let settings_path = config_dir.join("settings.json");
+            app.manage(GatewayController::new(
+                config_dir.join("gateway.json"),
+                Arc::new(SystemCredentialStore),
+            ));
+            app.manage(gateway_commands::AgentPreview::default());
             let settings = settings::load(&settings_path).map_err(std::io::Error::other)?;
             apply_appearance(app.handle(), &settings);
             apply_dock_visibility(app.handle(), &settings);
@@ -556,11 +565,31 @@ pub fn run() -> tauri::Result<()> {
             screensaver,
             quit_app,
             open_main_window,
-            hide_tray_panel
+            hide_tray_panel,
+            gateway_commands::get_gateway_state,
+            gateway_commands::get_gateway_activity,
+            gateway_commands::start_gateway,
+            gateway_commands::stop_gateway,
+            gateway_commands::save_gateway_config,
+            gateway_commands::save_gateway_provider,
+            gateway_commands::delete_gateway_provider,
+            gateway_commands::reveal_gateway_token,
+            gateway_commands::rotate_gateway_token,
+            gateway_commands::begin_chatgpt_login,
+            gateway_commands::cancel_chatgpt_login,
+            gateway_commands::select_chatgpt_account,
+            gateway_commands::refresh_chatgpt_models,
+            gateway_commands::sign_out_chatgpt,
+            gateway_commands::open_chatgpt_usage,
+            gateway_commands::preview_gateway_agent,
+            gateway_commands::apply_gateway_agent,
         ])
         .build(tauri::generate_context!())?;
     app.run(|_app, event| match event {
-        RunEvent::Exit => platform::shutdown(),
+        RunEvent::Exit => {
+            _app.state::<GatewayController>().abort_now();
+            platform::shutdown();
+        }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => {
             let _ = show_window(_app, false);
