@@ -390,6 +390,7 @@ mod tests {
                 base_url: "".into(),
                 credential_ref: "".into(),
                 auth: crate::gateway::config::ProviderAuth::Auto,
+                endpoints: crate::gateway::config::ProviderEndpoints::default(),
                 models: Vec::new(),
             },
             upstream_model: "model".into(),

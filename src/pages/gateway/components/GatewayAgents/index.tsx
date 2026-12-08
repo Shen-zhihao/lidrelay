@@ -4,6 +4,7 @@ import type {
     GatewayAgent,
     GatewayPreview,
     GatewayProtocol,
+    GatewayProvider,
     GatewayView,
 } from "@/domain/gateway";
 import type { RunGatewayAction } from "@/pages/gateway/hooks/useGateway";
@@ -46,6 +47,26 @@ const clients: {
     },
 ];
 
+function providerServes(provider: GatewayProvider, protocol: GatewayProtocol) {
+    if (provider.kind !== "apiKey") return protocol === "responses";
+    const endpoint =
+        protocol === "responses"
+            ? provider.endpoints.responses
+            : protocol === "chatCompletions"
+              ? provider.endpoints.chatCompletions
+              : provider.endpoints.messages;
+    return endpoint.trim().length > 0 || provider.protocol === protocol;
+}
+
+function providerUpstream(
+    provider: GatewayProvider,
+    client: GatewayProtocol,
+): GatewayProtocol | null {
+    if (providerServes(provider, client)) return client;
+    if (providerServes(provider, "responses")) return "responses";
+    return null;
+}
+
 export function GatewayAgents({ view, busy, run }: GatewayAgentsProps) {
     const [modelDraft, setModelDraft] = useState("");
     const [preview, setPreview] = useState<GatewayPreview>();
@@ -61,13 +82,15 @@ export function GatewayAgents({ view, busy, run }: GatewayAgentsProps) {
                       route.members.includes(alias),
                   )
                 : [route];
-        return targets.some((target) =>
-            view.config.providers.some(
-                (provider) =>
-                    provider.id === target.providerId &&
-                    [client.protocol, "responses"].includes(provider.protocol),
-            ),
-        );
+        return targets.some((target) => {
+            const provider = view.config.providers.find(
+                ({ id }) => id === target.providerId,
+            );
+            return (
+                provider !== undefined &&
+                providerUpstream(provider, client.protocol) !== null
+            );
+        });
     });
     const model = models.some(({ alias }) => alias === modelDraft)
         ? modelDraft

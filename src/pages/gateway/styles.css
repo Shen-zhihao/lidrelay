@@ -180,6 +180,16 @@
     font-size: 13px;
 }
 
+.gateway-endpoint-options {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.gateway-endpoint-options > summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
 .gateway-connect-command {
     white-space: pre-wrap;
     user-select: text;

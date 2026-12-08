@@ -23,6 +23,13 @@ export interface ProviderDraft {
     baseUrl: string;
     protocol: GatewayProtocol;
     auth: GatewayAuth;
+    endpoints: GatewayProviderEndpoints;
+}
+
+export interface GatewayProviderEndpoints {
+    responses: string;
+    chatCompletions: string;
+    messages: string;
 }
 
 export interface GatewayProviderModel {
@@ -313,6 +320,7 @@ function config(input: unknown): GatewayConfig {
                     const model = object(input);
                     return { id: text(model.id), name: text(model.name) };
                 }),
+                endpoints: endpoints(provider.endpoints ?? {}),
                 auth: variant(
                     provider.auth ?? "auto",
                     "auto",
@@ -332,6 +340,17 @@ function config(input: unknown): GatewayConfig {
                 members: list(route.members, text),
             };
         }),
+    };
+}
+
+function endpoints(input: unknown): GatewayProviderEndpoints {
+    const entry = object(input);
+    const value = (field: unknown) =>
+        field === undefined || field === null ? "" : text(field);
+    return {
+        responses: value(entry.responses),
+        chatCompletions: value(entry.chatCompletions),
+        messages: value(entry.messages),
     };
 }
 

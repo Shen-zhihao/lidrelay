@@ -12,18 +12,19 @@ pub async fn fetch(
     provider: &Provider,
     key: &str,
 ) -> Result<Vec<ProviderModel>, String> {
-    let url = models_url(provider)?;
+    let protocol = provider.preferred_protocol();
+    let url = models_url(provider, protocol)?;
     let mut request = client
         .get(url)
         .timeout(FETCH_TIMEOUT)
         .header(header::ACCEPT, "application/json");
-    if provider.auth.uses_x_api_key(provider.protocol) {
+    if provider.auth.uses_x_api_key(protocol) {
         request = request.header("x-api-key", key);
     }
-    if provider.auth.uses_bearer(provider.protocol) {
+    if provider.auth.uses_bearer(protocol) {
         request = request.bearer_auth(key);
     }
-    if provider.protocol == Protocol::Messages {
+    if protocol == Protocol::Messages {
         request = request.header("anthropic-version", "2023-06-01");
     }
     let response = request
@@ -119,6 +120,7 @@ mod tests {
             base_url,
             credential_ref: "provider/fixture".into(),
             auth: crate::gateway::config::ProviderAuth::Auto,
+            endpoints: crate::gateway::config::ProviderEndpoints::default(),
             models: Vec::new(),
         }
     }

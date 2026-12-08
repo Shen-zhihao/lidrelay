@@ -151,7 +151,16 @@ async fn forward(
     access: Result<Option<String>, String>,
     account: Option<&Account>,
 ) -> (Response, bool) {
-    let upstream = target.provider.protocol;
+    let Some(upstream) = target.provider.upstream_protocol(request.protocol) else {
+        return (
+            request.error(
+                StatusCode::BAD_REQUEST,
+                "所选上游不支持此客户端协议。",
+                "unsupported_protocol",
+            ),
+            true,
+        );
+    };
     if !protocol::supports(request.protocol, upstream) {
         return (
             request.error(
@@ -173,7 +182,7 @@ async fn forward(
     };
     outbound.insert("model".into(), Value::String(target.upstream_model.clone()));
     let (url, key) = match target.provider.kind {
-        ProviderKind::ApiKey => match (inference_url(&target.provider), access) {
+        ProviderKind::ApiKey => match (inference_url(&target.provider, upstream), access) {
             (Ok(url), Ok(Some(key))) if !key.is_empty() => (url.to_string(), key),
             (_, Err(error)) | (Err(error), _) => {
                 return (

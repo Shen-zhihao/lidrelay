@@ -56,6 +56,7 @@ impl Fixture {
                     base_url: format!("http://{upstream_address}/prefix/v1"),
                     credential_ref: "provider/test".into(),
                     auth: super::config::ProviderAuth::Auto,
+                    endpoints: super::config::ProviderEndpoints::default(),
                     models: Vec::new(),
                 }],
                 routes: vec![ModelRoute {
@@ -566,6 +567,7 @@ async fn configure_group(fixture: &Fixture, second: Router) -> tokio::task::Join
                 base_url: format!("http://{address}/v1"),
                 credential_ref: String::new(),
                 auth: super::config::ProviderAuth::Auto,
+                endpoints: super::config::ProviderEndpoints::default(),
                 models: Vec::new(),
             },
             Some("fixture-backup-key".into()),

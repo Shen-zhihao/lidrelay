@@ -296,6 +296,7 @@ async fn plan_and_api_key_aliases_share_the_listener_and_keep_auth_separate() {
                 base_url: format!("{upstream}/key"),
                 credential_ref: "provider/key".into(),
                 auth: crate::gateway::config::ProviderAuth::Auto,
+                endpoints: crate::gateway::config::ProviderEndpoints::default(),
                 models: Vec::new(),
             }],
             routes: vec![ModelRoute {

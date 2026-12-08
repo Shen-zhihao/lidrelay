@@ -4,6 +4,7 @@ import { providerPresets } from "@/pages/gateway/data/providers";
 import type {
     GatewayAuth,
     GatewayProtocol,
+    GatewayProviderEndpoints,
     GatewayView,
     ProviderDraft,
 } from "@/domain/gateway";
@@ -36,12 +37,18 @@ const authModes = [
     "xApiKey",
     "both",
 ] satisfies GatewayAuth[];
+const emptyEndpoints: GatewayProviderEndpoints = {
+    responses: "",
+    chatCompletions: "",
+    messages: "",
+};
 const blankProvider: ProviderDraft = {
     id: "",
     name: "",
     baseUrl: "",
     protocol: "responses",
     auth: "auto",
+    endpoints: emptyEndpoints,
 };
 
 export function GatewayProviders({
@@ -235,6 +242,7 @@ export function GatewayProviders({
                                                 name: next.name,
                                                 baseUrl: next.baseUrl,
                                                 protocol: next.protocol,
+                                                endpoints: emptyEndpoints,
                                             });
                                         }
                                     }}
@@ -344,6 +352,39 @@ export function GatewayProviders({
                                 }
                             />
                         </label>
+                        <details className="gateway-fields gateway-endpoint-options">
+                            <summary>多协议地址（可选）</summary>
+                            {(
+                                [
+                                    ["responses", "Responses 基地址"],
+                                    ["chatCompletions", "Chat Completions 基地址"],
+                                    ["messages", "Messages 基地址"],
+                                ] as const
+                            ).map(([field, label]) => (
+                                <label key={field}>
+                                    {label}
+                                    <input
+                                        className="text-input"
+                                        type="url"
+                                        value={editor.draft.endpoints[field]}
+                                        placeholder="https://api.example.com/v1"
+                                        onChange={(event) =>
+                                            updateDraft({
+                                                endpoints: {
+                                                    ...editor.draft.endpoints,
+                                                    [field]:
+                                                        event.currentTarget.value,
+                                                },
+                                            })
+                                        }
+                                    />
+                                </label>
+                            ))}
+                            <p className="help-text">
+                                留空时沿用上面的 API
+                                基地址和上游协议；客户端会优先走原生协议，没有原生端点时再由 Responses 转换。
+                            </p>
+                        </details>
                         <label>
                             {editor.editing ? "新 API Key（选填）" : "API Key"}
                             <input

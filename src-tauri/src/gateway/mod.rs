@@ -515,6 +515,7 @@ impl GatewayController {
         let previous = existing.map(|index| candidate.providers[index].clone());
         let source_changed = previous.as_ref().is_some_and(|previous| {
             previous.protocol != provider.protocol
+                || previous.endpoints != provider.endpoints
                 || previous.base_url.trim_end_matches('/')
                     != provider.base_url.trim().trim_end_matches('/')
         });
@@ -889,6 +890,7 @@ impl GatewayInner {
             base_url: String::new(),
             credential_ref: chatgpt::CHATGPT_CREDENTIAL_REF.into(),
             auth: crate::gateway::config::ProviderAuth::Auto,
+            endpoints: crate::gateway::config::ProviderEndpoints::default(),
             models: Vec::new(),
         };
         match config
@@ -1012,6 +1014,7 @@ mod controller_tests {
                 base_url: "https://api.example.com/v1".into(),
                 credential_ref: "provider/openai".into(),
                 auth: crate::gateway::config::ProviderAuth::Auto,
+                endpoints: crate::gateway::config::ProviderEndpoints::default(),
                 models: Vec::new(),
             }],
             routes: vec![ModelRoute {
@@ -1062,6 +1065,7 @@ mod controller_tests {
                     base_url: "https://api.example.com/v1".into(),
                     credential_ref: "provider/openai".into(),
                     auth: crate::gateway::config::ProviderAuth::Auto,
+                    endpoints: crate::gateway::config::ProviderEndpoints::default(),
                     models: Vec::new(),
                 },
                 Some("key".into()),
@@ -1107,6 +1111,7 @@ mod controller_tests {
                     base_url: "https://api.example.com/v1".into(),
                     credential_ref: "provider/openai".into(),
                     auth: crate::gateway::config::ProviderAuth::Auto,
+                    endpoints: crate::gateway::config::ProviderEndpoints::default(),
                     models: Vec::new(),
                 },
                 None,
@@ -1123,6 +1128,7 @@ mod controller_tests {
                     base_url: "https://api.other.example/v1".into(),
                     credential_ref: "provider/openai".into(),
                     auth: crate::gateway::config::ProviderAuth::Auto,
+                    endpoints: crate::gateway::config::ProviderEndpoints::default(),
                     models: Vec::new(),
                 },
                 Some("new-key".into()),

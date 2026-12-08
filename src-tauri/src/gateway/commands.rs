@@ -1,5 +1,7 @@
 use super::agents::{self, Change, Preview};
-use super::config::{ModelRoute, Protocol, Provider, ProviderAuth, ProviderKind};
+use super::config::{
+    ModelRoute, Protocol, Provider, ProviderAuth, ProviderEndpoints, ProviderKind,
+};
 use super::providers::{chatgpt::SignOutResult, chatgpt_oauth};
 use super::{GatewayActivity, GatewayController, GatewayView};
 use serde::{Deserialize, Serialize};
@@ -136,6 +138,8 @@ pub struct ProviderDraft {
     protocol: Protocol,
     #[serde(default)]
     auth: ProviderAuth,
+    #[serde(default)]
+    endpoints: ProviderEndpoints,
 }
 
 #[tauri::command]
@@ -156,6 +160,7 @@ pub async fn save_gateway_provider(
             base_url: draft.base_url,
             credential_ref: String::new(),
             auth: draft.auth,
+            endpoints: draft.endpoints,
             models: Vec::new(),
         },
         api_key,
@@ -330,7 +335,12 @@ pub async fn preview_gateway_agent(
         .filter(|alias| {
             config.resolve_targets(alias).is_ok_and(|targets| {
                 targets.iter().any(|target| {
-                    super::protocol::supports(agent.protocol(), target.provider.protocol)
+                    target
+                        .provider
+                        .upstream_protocol(agent.protocol())
+                        .is_some_and(|upstream| {
+                            super::protocol::supports(agent.protocol(), upstream)
+                        })
                 })
             })
         })

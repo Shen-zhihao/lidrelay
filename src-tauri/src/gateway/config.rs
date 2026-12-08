@@ -61,6 +61,32 @@ pub struct ProviderModel {
     pub name: String,
 }
 
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ProviderEndpoints {
+    pub responses: String,
+    pub chat_completions: String,
+    pub messages: String,
+}
+
+impl ProviderEndpoints {
+    pub fn for_protocol(&self, protocol: Protocol) -> &str {
+        match protocol {
+            Protocol::Responses => &self.responses,
+            Protocol::ChatCompletions => &self.chat_completions,
+            Protocol::Messages => &self.messages,
+        }
+    }
+
+    fn for_protocol_mut(&mut self, protocol: Protocol) -> &mut String {
+        match protocol {
+            Protocol::Responses => &mut self.responses,
+            Protocol::ChatCompletions => &mut self.chat_completions,
+            Protocol::Messages => &mut self.messages,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Provider {
@@ -75,7 +101,52 @@ pub struct Provider {
     #[serde(default)]
     pub auth: ProviderAuth,
     #[serde(default)]
+    pub endpoints: ProviderEndpoints,
+    #[serde(default)]
     pub models: Vec<ProviderModel>,
+}
+
+impl Provider {
+    pub fn endpoint(&self, protocol: Protocol) -> Option<&str> {
+        if self.kind == ProviderKind::ChatgptPlan {
+            return (protocol == Protocol::Responses).then_some(CHATGPT_BASE_URL);
+        }
+        let explicit = self.endpoints.for_protocol(protocol).trim();
+        if !explicit.is_empty() {
+            return Some(explicit);
+        }
+        (self.protocol == protocol && !self.base_url.trim().is_empty())
+            .then_some(self.base_url.trim())
+    }
+
+    pub fn serves(&self, protocol: Protocol) -> bool {
+        self.endpoint(protocol).is_some()
+    }
+
+    pub fn preferred_protocol(&self) -> Protocol {
+        if self.kind == ProviderKind::ChatgptPlan {
+            return Protocol::Responses;
+        }
+        if self.serves(self.protocol) {
+            return self.protocol;
+        }
+        [
+            Protocol::Responses,
+            Protocol::ChatCompletions,
+            Protocol::Messages,
+        ]
+        .into_iter()
+        .find(|protocol| self.serves(*protocol))
+        .unwrap_or(self.protocol)
+    }
+
+    pub fn upstream_protocol(&self, client: Protocol) -> Option<Protocol> {
+        if self.serves(client) {
+            return Some(client);
+        }
+        self.serves(Protocol::Responses)
+            .then_some(Protocol::Responses)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -295,6 +366,14 @@ impl GatewayConfig {
             provider.id = provider.id.trim().to_string();
             provider.name = provider.name.trim().to_string();
             provider.base_url = provider.base_url.trim().trim_end_matches('/').to_string();
+            for protocol in [
+                Protocol::Responses,
+                Protocol::ChatCompletions,
+                Protocol::Messages,
+            ] {
+                let endpoint = provider.endpoints.for_protocol_mut(protocol);
+                *endpoint = endpoint.trim().trim_end_matches('/').to_string();
+            }
             provider.credential_ref = provider.credential_ref.trim().to_string();
             if provider.credential_ref.is_empty() {
                 provider.credential_ref = format!("provider/{}", provider.id);
@@ -378,39 +457,16 @@ fn validate_provider(provider: &Provider) -> Result<(), String> {
             {
                 return Err("供应商 ID 或凭据引用不可用。".into());
             }
-            let url = Url::parse(provider.base_url.trim())
-                .map_err(|_| format!("供应商「{}」的 API 地址无效。", provider.id))?;
-            let loopback_http = url.scheme() == "http"
-                && url.host_str().is_some_and(|host| {
-                    matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1")
-                });
-            if url.host().is_none() || (url.scheme() != "https" && !loopback_http) {
-                return Err(format!(
-                    "供应商「{}」的 API 地址须使用 HTTPS，只有本机回环地址可以使用 HTTP。",
-                    provider.id
-                ));
-            }
-            if url.username() != "" || url.password().is_some() {
-                return Err(format!(
-                    "供应商「{}」的 API 地址不能包含用户名或密码。",
-                    provider.id
-                ));
-            }
-            if url.query().is_some() || url.fragment().is_some() {
-                return Err(format!(
-                    "供应商「{}」的 API 地址不能包含查询串或片段。",
-                    provider.id
-                ));
-            }
-            let path = url.path().trim_end_matches('/');
-            if path.ends_with("/responses")
-                || path.ends_with("/chat/completions")
-                || path.ends_with("/messages")
-            {
-                return Err(format!(
-                    "供应商「{}」请填写 API 基地址，不要包含具体接口路径。",
-                    provider.id
-                ));
+            validate_api_url(provider, "API 地址", &provider.base_url)?;
+            for protocol in [
+                Protocol::Responses,
+                Protocol::ChatCompletions,
+                Protocol::Messages,
+            ] {
+                let endpoint = provider.endpoints.for_protocol(protocol);
+                if !endpoint.trim().is_empty() {
+                    validate_api_url(provider, "协议地址", endpoint)?;
+                }
             }
         }
         ProviderKind::ChatgptPlan => {
@@ -418,10 +474,51 @@ fn validate_provider(provider: &Provider) -> Result<(), String> {
                 || provider.credential_ref != "chatgpt/account"
                 || provider.protocol != Protocol::Responses
                 || !provider.base_url.trim().is_empty()
+                || !provider.endpoints.responses.trim().is_empty()
+                || !provider.endpoints.chat_completions.trim().is_empty()
+                || !provider.endpoints.messages.trim().is_empty()
             {
                 return Err("ChatGPT 套餐的推理地址由官方协议固定。".into());
             }
         }
+    }
+    Ok(())
+}
+
+fn validate_api_url(provider: &Provider, label: &str, value: &str) -> Result<(), String> {
+    let url = Url::parse(value.trim())
+        .map_err(|_| format!("供应商「{}」的{label}无效。", provider.id))?;
+    let loopback_http = url.scheme() == "http"
+        && url
+            .host_str()
+            .is_some_and(|host| matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1"));
+    if url.host().is_none() || (url.scheme() != "https" && !loopback_http) {
+        return Err(format!(
+            "供应商「{}」的{label}须使用 HTTPS，只有本机回环地址可以使用 HTTP。",
+            provider.id
+        ));
+    }
+    if url.username() != "" || url.password().is_some() {
+        return Err(format!(
+            "供应商「{}」的{label}不能包含用户名或密码。",
+            provider.id
+        ));
+    }
+    if url.query().is_some() || url.fragment().is_some() {
+        return Err(format!(
+            "供应商「{}」的{label}不能包含查询串或片段。",
+            provider.id
+        ));
+    }
+    let path = url.path().trim_end_matches('/');
+    if path.ends_with("/responses")
+        || path.ends_with("/chat/completions")
+        || path.ends_with("/messages")
+    {
+        return Err(format!(
+            "供应商「{}」请填写 API 基地址，不要包含具体接口路径。",
+            provider.id
+        ));
     }
     Ok(())
 }
@@ -468,17 +565,15 @@ pub fn save(path: &Path, config: &GatewayConfig) -> io::Result<()> {
     crate::settings::save_json(path, config)
 }
 
-pub fn inference_url(provider: &Provider) -> Result<Url, String> {
-    let base = if provider.kind == ProviderKind::ChatgptPlan {
-        CHATGPT_BASE_URL
-    } else {
-        provider.base_url.trim()
-    };
+pub fn inference_url(provider: &Provider, protocol: Protocol) -> Result<Url, String> {
+    let base = provider
+        .endpoint(protocol)
+        .ok_or_else(|| "供应商未配置此协议的地址。".to_string())?;
     let mut url = Url::parse(base).map_err(|_| "供应商 API 地址无效。".to_string())?;
     url.path_segments_mut()
         .map_err(|_| "供应商 API 地址无效。".to_string())?
         .pop_if_empty()
-        .extend(match provider.protocol {
+        .extend(match protocol {
             Protocol::Responses => &["responses"][..],
             Protocol::ChatCompletions => &["chat", "completions"][..],
             Protocol::Messages => &["messages"][..],
@@ -486,12 +581,10 @@ pub fn inference_url(provider: &Provider) -> Result<Url, String> {
     Ok(url)
 }
 
-pub fn models_url(provider: &Provider) -> Result<Url, String> {
-    let base = if provider.kind == ProviderKind::ChatgptPlan {
-        CHATGPT_BASE_URL
-    } else {
-        provider.base_url.trim()
-    };
+pub fn models_url(provider: &Provider, protocol: Protocol) -> Result<Url, String> {
+    let base = provider
+        .endpoint(protocol)
+        .ok_or_else(|| "供应商未配置此协议的地址。".to_string())?;
     let mut url = Url::parse(base).map_err(|_| "供应商 API 地址无效。".to_string())?;
     url.path_segments_mut()
         .map_err(|_| "供应商 API 地址无效。".to_string())?
@@ -513,6 +606,7 @@ mod tests {
             base_url: "https://api.example.com/v1".into(),
             credential_ref: format!("provider/{id}"),
             auth: ProviderAuth::Auto,
+            endpoints: ProviderEndpoints::default(),
             models: Vec::new(),
         }
     }
@@ -646,11 +740,13 @@ mod tests {
     fn responses_url_keeps_the_configured_prefix() {
         let provider = api_provider("openai");
         assert_eq!(
-            inference_url(&provider).unwrap().as_str(),
+            inference_url(&provider, Protocol::Responses)
+                .unwrap()
+                .as_str(),
             "https://api.example.com/v1/responses"
         );
         assert_eq!(
-            models_url(&provider).unwrap().as_str(),
+            models_url(&provider, Protocol::Responses).unwrap().as_str(),
             "https://api.example.com/v1/models"
         );
         let provider = Provider {
@@ -659,12 +755,55 @@ mod tests {
             ..api_provider("chatgpt")
         };
         assert_eq!(
-            inference_url(&provider).unwrap().as_str(),
+            inference_url(&provider, Protocol::Responses)
+                .unwrap()
+                .as_str(),
             "https://api.openai.com/v1/responses"
         );
         assert_eq!(
-            models_url(&provider).unwrap().as_str(),
+            models_url(&provider, Protocol::Responses).unwrap().as_str(),
             "https://api.openai.com/v1/models"
         );
+    }
+
+    #[test]
+    fn multi_protocol_endpoints_prefer_a_native_protocol() {
+        let mut provider = api_provider("multi");
+        provider.endpoints.chat_completions = "https://chat.example.com/v1".into();
+        provider.endpoints.messages = "https://messages.example.com/v1".into();
+        assert_eq!(
+            provider.upstream_protocol(Protocol::ChatCompletions),
+            Some(Protocol::ChatCompletions)
+        );
+        assert_eq!(
+            provider.upstream_protocol(Protocol::Messages),
+            Some(Protocol::Messages)
+        );
+        assert_eq!(
+            provider.upstream_protocol(Protocol::Responses),
+            Some(Protocol::Responses)
+        );
+        assert_eq!(
+            inference_url(&provider, Protocol::ChatCompletions)
+                .unwrap()
+                .as_str(),
+            "https://chat.example.com/v1/chat/completions"
+        );
+        assert_eq!(
+            inference_url(&provider, Protocol::Messages)
+                .unwrap()
+                .as_str(),
+            "https://messages.example.com/v1/messages"
+        );
+        assert_eq!(provider.preferred_protocol(), Protocol::Responses);
+    }
+
+    #[test]
+    fn an_invalid_alternate_endpoint_is_rejected() {
+        let mut config = valid_config();
+        config.providers[0].endpoints.messages = "http://api.example.com/v1".into();
+        assert!(config.validate().is_err());
+        config.providers[0].endpoints.messages = "https://messages.example.com/v1".into();
+        assert!(config.validate().is_ok());
     }
 }

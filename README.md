@@ -23,6 +23,7 @@
 - **Codex / ChatGPT**：可直接使用 OpenAI API Key，或通过「Sign in with ChatGPT」授权官方套餐。套餐账号和 API Key 共用同一个本机网关。
 - **Claude Code**：上游使用 Anthropic 官方 API Key、云服务，或兼容 Messages 的第三方地址。续流不读取、复制或转用 Claude Pro/Max 的本地登录凭据；消费者订阅没有面向第三方网关的公开授权接口。
 - **OpenCode / 其他 OpenAI 兼容客户端**：在供应商页选择预设或填写自定义基地址，使用 Chat Completions 协议。常见第三方供应商的地址已内置为预设，密钥仍需在页面输入并保存到系统凭据库。保存后可拉取供应商模型目录，模型别名页会直接给出候选模型。
+- **多协议供应商**：同一供应商可额外配置 Responses / Chat Completions / Messages 基地址。客户端请求优先走原生协议，没有原生端点时才由 Responses 端点转换，适合同时提供 OpenAI 与 Anthropic 兼容入口的 Coding Plan。
 - **鉴权差异**：第三方 Anthropic 兼容服务可能要求 `Authorization: Bearer`、`x-api-key` 或两者同时发送，供应商页可按需选择；模型目录和推理请求共用同一鉴权方式。
 - **用量**：页面按本次运行累计请求数、完成率、平均耗时、输入/输出、缓存读写和 reasoning Token，并拆分到供应商和模型。上游未返回 Token 时显示「未知」，不会按 0 计入。
 
