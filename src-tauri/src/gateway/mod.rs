@@ -22,6 +22,7 @@ use crate::gateway::providers::chatgpt::{
 use crate::gateway::providers::chatgpt_oauth as oauth;
 use crate::gateway::usage::{Metrics, RequestSummary, UsageSummary};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
@@ -126,6 +127,19 @@ struct GatewayInner {
 
 pub struct GatewayController {
     inner: Arc<GatewayInner>,
+}
+
+fn provider_origins(provider: &Provider) -> BTreeSet<String> {
+    [
+        provider.base_url.as_str(),
+        provider.endpoints.responses.as_str(),
+        provider.endpoints.chat_completions.as_str(),
+        provider.endpoints.messages.as_str(),
+    ]
+    .into_iter()
+    .filter_map(|value| url::Url::parse(value.trim()).ok())
+    .map(|url| url.origin().ascii_serialization())
+    .collect()
 }
 
 fn gateway_client() -> reqwest::Client {
@@ -507,6 +521,9 @@ impl GatewayController {
         api_key: Option<String>,
     ) -> Result<GatewayView, String> {
         provider.id = provider.id.trim().into();
+        provider.name = provider.name.trim().into();
+        provider.base_url = provider.base_url.trim().trim_end_matches('/').into();
+        provider.endpoints.normalize();
         let mut candidate = self.editable_config()?;
         let existing = candidate
             .providers
@@ -534,20 +551,16 @@ impl GatewayController {
         provider.credential_ref = match (&previous, key) {
             (_, Some(_)) => format!("provider/{}/{}", provider.id, oauth::random_url_safe(16)),
             (Some(previous), None) => {
-                let old_origin = url::Url::parse(&previous.base_url)
-                    .ok()
-                    .map(|url| url.origin());
-                let new_origin = url::Url::parse(provider.base_url.trim())
-                    .ok()
-                    .map(|url| url.origin());
-                if old_origin != new_origin
+                let previous_origins = provider_origins(previous);
+                let next_origins = provider_origins(&provider);
+                if next_origins.difference(&previous_origins).next().is_some()
                     && self
                         .inner
                         .credentials
                         .get(&previous.credential_ref)?
                         .is_some()
                 {
-                    return Err("更换 API 地址的来源时，请重新输入该地址的 API Key。".into());
+                    return Err("协议地址指向新的来源时，请重新输入该供应商的 API Key。".into());
                 }
                 previous.credential_ref.clone()
             }
@@ -645,6 +658,9 @@ impl GatewayController {
             .ok_or_else(|| "供应商已移除，请重新拉取模型。".to_string())?;
         if provider.protocol != source.protocol
             || provider.base_url.trim_end_matches('/') != source.base_url.trim_end_matches('/')
+            || provider.endpoints != source.endpoints
+            || provider.auth != source.auth
+            || provider.credential_ref != source.credential_ref
         {
             return Err("供应商配置已变更，请重新拉取模型。".into());
         }
@@ -1135,6 +1151,83 @@ mod controller_tests {
             )
             .unwrap();
         assert!(controller.config().providers[0].models.is_empty());
+    }
+
+    fn api_provider() -> Provider {
+        Provider {
+            id: "openai".into(),
+            name: "OpenAI".into(),
+            kind: ProviderKind::ApiKey,
+            protocol: crate::gateway::config::Protocol::Responses,
+            base_url: "https://api.example.com/v1".into(),
+            credential_ref: "provider/openai".into(),
+            auth: crate::gateway::config::ProviderAuth::Auto,
+            endpoints: crate::gateway::config::ProviderEndpoints::default(),
+            models: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn endpoint_origin_change_requires_a_new_key() {
+        let directory = tempfile::tempdir().unwrap();
+        let controller = controller(directory.path(), config_with_chatgpt());
+        controller
+            .save_provider(api_provider(), Some("key".into()))
+            .unwrap();
+
+        let mut same_origin = api_provider();
+        same_origin.endpoints.chat_completions = "https://api.example.com/v2".into();
+        controller.save_provider(same_origin, None).unwrap();
+        assert!(controller.view().credentials[0].saved);
+
+        let mut new_origin = api_provider();
+        new_origin.endpoints.chat_completions = "https://other.example/v1".into();
+        let error = match controller.save_provider(new_origin, None) {
+            Err(error) => error,
+            Ok(_) => panic!("changing the protocol origin must require a new key"),
+        };
+        assert!(error.contains("重新输入"));
+
+        let mut removed = api_provider();
+        removed.endpoints.chat_completions = String::new();
+        controller.save_provider(removed, None).unwrap();
+    }
+
+    #[test]
+    fn catalog_save_rejects_a_changed_endpoint() {
+        let directory = tempfile::tempdir().unwrap();
+        let controller = controller(directory.path(), config_with_chatgpt());
+        controller
+            .save_provider(api_provider(), Some("key".into()))
+            .unwrap();
+        let (source, _) = controller.model_source("openai").unwrap();
+        let mut changed = controller.config();
+        changed.providers[0].endpoints.chat_completions = "https://other.example/v1".into();
+        controller.save_config(changed).unwrap();
+        let result = controller.save_provider_models(
+            &source,
+            vec![ProviderModel {
+                id: "stale".into(),
+                name: "Stale".into(),
+            }],
+        );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn endpoint_slashes_do_not_clear_the_catalog() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut config = config_with_chatgpt();
+        config.providers[0].endpoints.chat_completions = "https://api.example.com/v2".into();
+        config.providers[0].models = vec![ProviderModel {
+            id: "gpt-test".into(),
+            name: "GPT Test".into(),
+        }];
+        let controller = controller(directory.path(), config);
+        let mut next = api_provider();
+        next.endpoints.chat_completions = "https://api.example.com/v2/".into();
+        controller.save_provider(next, None).unwrap();
+        assert_eq!(controller.config().providers[0].models[0].id, "gpt-test");
     }
 
     #[tokio::test]

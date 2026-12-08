@@ -242,8 +242,10 @@ export function GatewayProviders({
                                                 name: next.name,
                                                 baseUrl: next.baseUrl,
                                                 protocol: next.protocol,
+                                                auth: "auto",
                                                 endpoints: emptyEndpoints,
                                             });
+                                            setApiKey("");
                                         }
                                     }}
                                 >

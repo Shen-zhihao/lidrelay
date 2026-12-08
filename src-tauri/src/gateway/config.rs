@@ -78,11 +78,13 @@ impl ProviderEndpoints {
         }
     }
 
-    fn for_protocol_mut(&mut self, protocol: Protocol) -> &mut String {
-        match protocol {
-            Protocol::Responses => &mut self.responses,
-            Protocol::ChatCompletions => &mut self.chat_completions,
-            Protocol::Messages => &mut self.messages,
+    pub fn normalize(&mut self) {
+        for endpoint in [
+            &mut self.responses,
+            &mut self.chat_completions,
+            &mut self.messages,
+        ] {
+            *endpoint = endpoint.trim().trim_end_matches('/').to_string();
         }
     }
 }
@@ -366,14 +368,7 @@ impl GatewayConfig {
             provider.id = provider.id.trim().to_string();
             provider.name = provider.name.trim().to_string();
             provider.base_url = provider.base_url.trim().trim_end_matches('/').to_string();
-            for protocol in [
-                Protocol::Responses,
-                Protocol::ChatCompletions,
-                Protocol::Messages,
-            ] {
-                let endpoint = provider.endpoints.for_protocol_mut(protocol);
-                *endpoint = endpoint.trim().trim_end_matches('/').to_string();
-            }
+            provider.endpoints.normalize();
             provider.credential_ref = provider.credential_ref.trim().to_string();
             if provider.credential_ref.is_empty() {
                 provider.credential_ref = format!("provider/{}", provider.id);
@@ -514,6 +509,7 @@ fn validate_api_url(provider: &Provider, label: &str, value: &str) -> Result<(),
     if path.ends_with("/responses")
         || path.ends_with("/chat/completions")
         || path.ends_with("/messages")
+        || path.ends_with("/models")
     {
         return Err(format!(
             "供应商「{}」请填写 API 基地址，不要包含具体接口路径。",
@@ -796,6 +792,16 @@ mod tests {
             "https://messages.example.com/v1/messages"
         );
         assert_eq!(provider.preferred_protocol(), Protocol::Responses);
+    }
+
+    #[test]
+    fn base_urls_and_alternate_endpoints_reject_concrete_interface_paths() {
+        let mut config = valid_config();
+        config.providers[0].base_url = "https://api.example.com/v1/models".into();
+        assert!(config.validate().is_err());
+        config.providers[0].base_url = "https://api.example.com/v1".into();
+        config.providers[0].endpoints.messages = "https://api.example.com/v1/models".into();
+        assert!(config.validate().is_err());
     }
 
     #[test]
