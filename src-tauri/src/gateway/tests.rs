@@ -1,4 +1,4 @@
-use super::config::{DEFAULT_PORT, GatewayConfig, ModelRoute, Provider, ProviderKind};
+use super::config::{DEFAULT_PORT, GatewayConfig, ModelRoute, Protocol, Provider, ProviderKind};
 use super::credentials::MemoryCredentialStore;
 use super::{GatewayController, GatewayState, LOCAL_TOKEN_REF};
 use axum::body::{Body, Bytes};
@@ -26,6 +26,10 @@ struct Fixture {
 
 impl Fixture {
     async fn new(upstream: Router) -> Self {
+        Self::with_protocol(upstream, Protocol::Responses).await
+    }
+
+    async fn with_protocol(upstream: Router, protocol: Protocol) -> Self {
         let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
             .await
             .unwrap();
@@ -48,9 +52,11 @@ impl Fixture {
                     id: "test".into(),
                     name: "Test upstream".into(),
                     kind: ProviderKind::ApiKey,
-                    protocol: crate::gateway::config::Protocol::Responses,
+                    protocol,
                     base_url: format!("http://{upstream_address}/prefix/v1"),
                     credential_ref: "provider/test".into(),
+                    auth: super::config::ProviderAuth::Auto,
+                    models: Vec::new(),
                 }],
                 routes: vec![ModelRoute {
                     alias: TEST_ALIAS.into(),
@@ -252,6 +258,102 @@ async fn native_responses_keep_the_prefix_and_only_replace_the_model() {
     assert_eq!(response["model"], "actual-model");
     assert_eq!(response["input"], request["input"]);
     assert_eq!(fixture.gateway.view().status.request_count, 1);
+}
+
+#[tokio::test]
+async fn a_whole_responses_reply_is_streamed_when_the_client_asks() {
+    let fixture = Fixture::new(Router::new().route(
+        "/prefix/v1/responses",
+        post(|| async {
+            Json(json!({
+                "id": "resp_whole",
+                "object": "response",
+                "status": "completed",
+                "model": "actual-model",
+                "output": [{
+                    "type": "message",
+                    "id": "msg_whole",
+                    "role": "assistant",
+                    "content": [{"type": "output_text", "text": "whole response"}],
+                }],
+            }))
+        }),
+    ))
+    .await;
+    let response = fixture
+        .responses()
+        .json(&json!({"model": TEST_ALIAS, "stream": true}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 200);
+    assert_eq!(
+        response.headers()[header::CONTENT_TYPE],
+        "text/event-stream"
+    );
+    let body = response.text().await.unwrap();
+    assert!(body.contains("response.created"));
+    assert!(body.contains("response.output_text.delta"));
+    assert!(body.contains("whole response"));
+    assert!(body.contains("response.completed"));
+    assert_eq!(
+        fixture
+            .gateway
+            .view()
+            .status
+            .last_request
+            .unwrap()
+            .termination,
+        "completed"
+    );
+}
+
+#[tokio::test]
+async fn a_whole_chat_reply_is_streamed_when_the_client_asks() {
+    let fixture = Fixture::with_protocol(
+        Router::new().route(
+            "/prefix/v1/chat/completions",
+            post(|| async {
+                Json(json!({
+                    "id": "chatcmpl_whole",
+                    "object": "chat.completion",
+                    "created": 1,
+                    "model": "actual-model",
+                    "choices": [{
+                        "index": 0,
+                        "message": {"role": "assistant", "content": "whole chat"},
+                        "finish_reason": "stop",
+                    }],
+                    "usage": {"prompt_tokens": 3, "completion_tokens": 2},
+                }))
+            }),
+        ),
+        Protocol::ChatCompletions,
+    )
+    .await;
+    let response = fixture
+        .client
+        .post(fixture.url("/v1/chat/completions"))
+        .bearer_auth(TEST_TOKEN)
+        .json(&json!({
+            "model": TEST_ALIAS,
+            "stream": true,
+            "stream_options": {"include_usage": true},
+            "messages": [{"role": "user", "content": "hello"}],
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 200);
+    assert_eq!(
+        response.headers()[header::CONTENT_TYPE],
+        "text/event-stream"
+    );
+    let body = response.text().await.unwrap();
+    assert!(body.contains("chat.completion.chunk"));
+    assert!(body.contains("whole chat"));
+    assert!(body.contains("\"usage\""));
+    assert!(body.contains("[DONE]"));
 }
 
 #[tokio::test]
@@ -463,6 +565,8 @@ async fn configure_group(fixture: &Fixture, second: Router) -> tokio::task::Join
                 protocol: super::config::Protocol::Responses,
                 base_url: format!("http://{address}/v1"),
                 credential_ref: String::new(),
+                auth: super::config::ProviderAuth::Auto,
+                models: Vec::new(),
             },
             Some("fixture-backup-key".into()),
         )
@@ -501,14 +605,17 @@ async fn only_an_explicit_group_switches_after_an_upstream_429() {
         }),
     ))
     .await;
+    let second_hits = Arc::new(AtomicUsize::new(0));
+    let second_hit = second_hits.clone();
     let second = configure_group(
         &fixture,
         Router::new().route(
             "/v1/responses",
             post(
-                |headers: axum::http::HeaderMap, Json(body): Json<Value>| async move {
+                move |headers: axum::http::HeaderMap, Json(body): Json<Value>| async move {
                     assert_eq!(headers[header::AUTHORIZATION], "Bearer fixture-backup-key");
                     assert_eq!(body["model"], "backup-model");
+                    second_hit.fetch_add(1, Ordering::SeqCst);
                     Json(json!({"status":"completed"}))
                 },
             ),
@@ -524,6 +631,7 @@ async fn only_an_explicit_group_switches_after_an_upstream_429() {
     assert_eq!(direct.status(), 429);
     assert_eq!(direct.headers()[header::RETRY_AFTER], "1");
     assert!(direct.json::<Value>().await.unwrap()["error"].is_object());
+    tokio::time::sleep(Duration::from_millis(1100)).await;
     let routed = fixture
         .responses()
         .json(&json!({"model":"group/fast"}))
@@ -534,10 +642,22 @@ async fn only_an_explicit_group_switches_after_an_upstream_429() {
     assert_eq!(routed.headers()["x-relaynest-provider"], "backup");
     assert_eq!(routed.headers()["x-relaynest-model"], "backup-model");
     let _ = routed.bytes().await.unwrap();
+    let again = fixture
+        .responses()
+        .json(&json!({"model":"group/fast"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(again.status(), 200);
+    assert_eq!(again.headers()["x-relaynest-provider"], "backup");
+    let _ = again.bytes().await.unwrap();
     let usage = fixture.gateway.view().usage;
+    // The first candidate rests for the Retry-After it sent, so the second
+    // group request goes straight to the backup.
     assert_eq!(first_hits.load(Ordering::SeqCst), 2);
-    assert_eq!(usage.requests, 3);
-    assert_eq!(usage.completed, 1);
+    assert_eq!(second_hits.load(Ordering::SeqCst), 2);
+    assert_eq!(usage.requests, 4);
+    assert_eq!(usage.completed, 2);
     assert_eq!(usage.output_tokens, None);
     second.abort();
 }

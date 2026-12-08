@@ -59,6 +59,13 @@ function RequestLine({ request }: { request: GatewayRequest }) {
                     {tokenLabel(request.outputTokens)}
                 </p>
             )}
+            {request.termination !== "pending" && (
+                <p className="help-text">
+                    缓存读 {tokenLabel(request.cacheReadTokens)}，写{" "}
+                    {tokenLabel(request.cacheWriteTokens)} · Reasoning{" "}
+                    {tokenLabel(request.reasoningTokens)}
+                </p>
+            )}
             {request.reason && (
                 <p className="gateway-error">{request.reason}</p>
             )}
@@ -132,6 +139,17 @@ export function GatewayActivity({
                                 {tokenLabel(view.usage.outputTokens)}
                             </dd>
                         </div>
+                        <div>
+                            <dt>缓存读 / 写</dt>
+                            <dd>
+                                {tokenLabel(view.usage.cacheReadTokens)} /{" "}
+                                {tokenLabel(view.usage.cacheWriteTokens)}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Reasoning</dt>
+                            <dd>{tokenLabel(view.usage.reasoningTokens)}</dd>
+                        </div>
                         {view.usage.billing.map((billing) => (
                             <div key={billing.billing}>
                                 <dt>
@@ -182,6 +200,13 @@ export function GatewayActivity({
                                         {tokenLabel(provider.inputTokens)}，输出{" "}
                                         {tokenLabel(provider.outputTokens)}
                                     </p>
+                                    <p className="help-text">
+                                        缓存读{" "}
+                                        {tokenLabel(provider.cacheReadTokens)}，写{" "}
+                                        {tokenLabel(provider.cacheWriteTokens)} ·
+                                        Reasoning{" "}
+                                        {tokenLabel(provider.reasoningTokens)}
+                                    </p>
                                 </div>
                             ))}
                         </div>
@@ -219,6 +244,12 @@ export function GatewayActivity({
                                         Token 输入{" "}
                                         {tokenLabel(model.inputTokens)}，输出{" "}
                                         {tokenLabel(model.outputTokens)}
+                                    </p>
+                                    <p className="help-text">
+                                        缓存读 {tokenLabel(model.cacheReadTokens)}，写{" "}
+                                        {tokenLabel(model.cacheWriteTokens)} ·
+                                        Reasoning{" "}
+                                        {tokenLabel(model.reasoningTokens)}
                                     </p>
                                 </div>
                             ))}

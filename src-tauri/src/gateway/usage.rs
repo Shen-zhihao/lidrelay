@@ -1,4 +1,5 @@
 use super::config::{ProviderKind, ResolvedTarget};
+use super::protocol::TokenUsage;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -25,6 +26,9 @@ pub struct RequestSummary {
     pub account_name: Option<String>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
+    pub cache_write_tokens: Option<u64>,
+    pub reasoning_tokens: Option<u64>,
     pub reason: Option<&'static str>,
 }
 
@@ -36,6 +40,9 @@ pub struct BillingUsage {
     pub known_token_requests: u64,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
+    pub cache_write_tokens: Option<u64>,
+    pub reasoning_tokens: Option<u64>,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -48,6 +55,9 @@ pub struct ProviderUsage {
     pub failed: u64,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
+    pub cache_write_tokens: Option<u64>,
+    pub reasoning_tokens: Option<u64>,
     pub total_duration_ms: u64,
 }
 
@@ -62,6 +72,9 @@ pub struct ModelUsage {
     pub failed: u64,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
+    pub cache_write_tokens: Option<u64>,
+    pub reasoning_tokens: Option<u64>,
     pub total_duration_ms: u64,
 }
 
@@ -73,6 +86,9 @@ pub struct UsageSummary {
     pub failed: u64,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
+    pub cache_write_tokens: Option<u64>,
+    pub reasoning_tokens: Option<u64>,
     pub total_duration_ms: u64,
     pub billing: Vec<BillingUsage>,
     pub providers: Vec<ProviderUsage>,
@@ -115,6 +131,9 @@ impl Metrics {
             account_name,
             input_tokens: None,
             output_tokens: None,
+            cache_read_tokens: None,
+            cache_write_tokens: None,
+            reasoning_tokens: None,
             reason: None,
         };
         usage.recent.push_front(summary.clone());
@@ -157,7 +176,7 @@ impl Delivery {
     pub fn finish(
         &mut self,
         termination: &'static str,
-        counts: (Option<u64>, Option<u64>),
+        counts: TokenUsage,
         reason: Option<&'static str>,
     ) {
         if self.summary.termination != "pending" {
@@ -165,9 +184,11 @@ impl Delivery {
         }
         self.summary.termination = termination;
         self.summary.duration_ms = self.started.elapsed().as_millis() as u64;
-        let (input_tokens, output_tokens) = counts;
-        self.summary.input_tokens = input_tokens;
-        self.summary.output_tokens = output_tokens;
+        self.summary.input_tokens = counts.input;
+        self.summary.output_tokens = counts.output;
+        self.summary.cache_read_tokens = counts.cache_read;
+        self.summary.cache_write_tokens = counts.cache_write;
+        self.summary.reasoning_tokens = counts.reasoning;
         self.summary.reason = reason;
         let mut usage = self
             .metrics
@@ -196,8 +217,11 @@ impl Delivery {
             provider.total_duration_ms = provider
                 .total_duration_ms
                 .saturating_add(self.summary.duration_ms);
-            add_tokens(&mut provider.input_tokens, input_tokens);
-            add_tokens(&mut provider.output_tokens, output_tokens);
+            add_tokens(&mut provider.input_tokens, counts.input);
+            add_tokens(&mut provider.output_tokens, counts.output);
+            add_tokens(&mut provider.cache_read_tokens, counts.cache_read);
+            add_tokens(&mut provider.cache_write_tokens, counts.cache_write);
+            add_tokens(&mut provider.reasoning_tokens, counts.reasoning);
         }
         {
             let model = model_usage(
@@ -214,17 +238,31 @@ impl Delivery {
             model.total_duration_ms = model
                 .total_duration_ms
                 .saturating_add(self.summary.duration_ms);
-            add_tokens(&mut model.input_tokens, input_tokens);
-            add_tokens(&mut model.output_tokens, output_tokens);
+            add_tokens(&mut model.input_tokens, counts.input);
+            add_tokens(&mut model.output_tokens, counts.output);
+            add_tokens(&mut model.cache_read_tokens, counts.cache_read);
+            add_tokens(&mut model.cache_write_tokens, counts.cache_write);
+            add_tokens(&mut model.reasoning_tokens, counts.reasoning);
         }
-        add_tokens(&mut usage.input_tokens, input_tokens);
-        add_tokens(&mut usage.output_tokens, output_tokens);
+        add_tokens(&mut usage.input_tokens, counts.input);
+        add_tokens(&mut usage.output_tokens, counts.output);
+        add_tokens(&mut usage.cache_read_tokens, counts.cache_read);
+        add_tokens(&mut usage.cache_write_tokens, counts.cache_write);
+        add_tokens(&mut usage.reasoning_tokens, counts.reasoning);
         let billing = billing(&mut usage, self.summary.billing);
-        if input_tokens.is_some() || output_tokens.is_some() {
+        if counts.input.is_some()
+            || counts.output.is_some()
+            || counts.cache_read.is_some()
+            || counts.cache_write.is_some()
+            || counts.reasoning.is_some()
+        {
             billing.known_token_requests += 1;
         }
-        add_tokens(&mut billing.input_tokens, input_tokens);
-        add_tokens(&mut billing.output_tokens, output_tokens);
+        add_tokens(&mut billing.input_tokens, counts.input);
+        add_tokens(&mut billing.output_tokens, counts.output);
+        add_tokens(&mut billing.cache_read_tokens, counts.cache_read);
+        add_tokens(&mut billing.cache_write_tokens, counts.cache_write);
+        add_tokens(&mut billing.reasoning_tokens, counts.reasoning);
         update_recent(&mut usage, &self.summary);
     }
 
@@ -240,7 +278,7 @@ impl Delivery {
 
 impl Drop for Delivery {
     fn drop(&mut self) {
-        self.finish("cancelled", (None, None), None);
+        self.finish("cancelled", TokenUsage::default(), None);
     }
 }
 
@@ -254,6 +292,9 @@ fn billing(usage: &mut UsageSummary, kind: ProviderKind) -> &mut BillingUsage {
         known_token_requests: 0,
         input_tokens: None,
         output_tokens: None,
+        cache_read_tokens: None,
+        cache_write_tokens: None,
+        reasoning_tokens: None,
     });
     usage.billing.last_mut().unwrap()
 }
@@ -348,17 +389,30 @@ mod tests {
                 protocol: Protocol::Responses,
                 base_url: "".into(),
                 credential_ref: "".into(),
+                auth: crate::gateway::config::ProviderAuth::Auto,
+                models: Vec::new(),
             },
             upstream_model: "model".into(),
         };
         let mut old = metrics.begin("test/model", &target, None);
         target.provider.kind = ProviderKind::ChatgptPlan;
         for _ in 0..25 {
-            metrics
-                .begin("plan/model", &target, None)
-                .finish("completed", (None, None), None);
+            metrics.begin("plan/model", &target, None).finish(
+                "completed",
+                TokenUsage::default(),
+                None,
+            );
         }
-        old.finish("completed", (Some(3), Some(2)), None);
+        old.finish(
+            "completed",
+            TokenUsage {
+                input: Some(3),
+                output: Some(2),
+                cache_read: Some(1),
+                ..TokenUsage::default()
+            },
+            None,
+        );
         let usage = metrics.usage();
         assert_eq!(usage.requests, 26);
         assert_eq!(usage.completed, 26);
@@ -371,6 +425,7 @@ mod tests {
         assert_eq!(usage.models[1].requests, 25);
         assert_eq!(usage.recent.len(), 20);
         assert_eq!(usage.input_tokens, Some(3));
+        assert_eq!(usage.cache_read_tokens, Some(1));
         assert_eq!(usage.billing[1].input_tokens, None);
     }
 }

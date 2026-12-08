@@ -2,6 +2,7 @@ export type GatewayRunState =
     "stopped" | "starting" | "running" | "stopping" | "error";
 export type ProviderKind = "apiKey" | "chatgptPlan";
 export type GatewayProtocol = "responses" | "chatCompletions" | "messages";
+export type GatewayAuth = "auto" | "bearer" | "xApiKey" | "both";
 export type RequestTermination =
     | "pending"
     | "completed"
@@ -21,10 +22,17 @@ export interface ProviderDraft {
     name: string;
     baseUrl: string;
     protocol: GatewayProtocol;
+    auth: GatewayAuth;
+}
+
+export interface GatewayProviderModel {
+    id: string;
+    name: string;
 }
 
 export interface GatewayProvider extends ProviderDraft {
     kind: ProviderKind;
+    models: GatewayProviderModel[];
 }
 
 export interface ModelRoute {
@@ -61,6 +69,9 @@ export interface GatewayRequest {
     billing: ProviderKind;
     inputTokens: number | null;
     outputTokens: number | null;
+    cacheReadTokens: number | null;
+    cacheWriteTokens: number | null;
+    reasoningTokens: number | null;
     reason: string | null;
     accountName: string | null;
 }
@@ -79,6 +90,9 @@ export interface BillingUsage {
     knownTokenRequests: number;
     inputTokens: number | null;
     outputTokens: number | null;
+    cacheReadTokens: number | null;
+    cacheWriteTokens: number | null;
+    reasoningTokens: number | null;
 }
 
 export interface GatewayProviderUsage {
@@ -89,6 +103,9 @@ export interface GatewayProviderUsage {
     failed: number;
     inputTokens: number | null;
     outputTokens: number | null;
+    cacheReadTokens: number | null;
+    cacheWriteTokens: number | null;
+    reasoningTokens: number | null;
     totalDurationMs: number;
 }
 
@@ -101,6 +118,9 @@ export interface GatewayModelUsage {
     failed: number;
     inputTokens: number | null;
     outputTokens: number | null;
+    cacheReadTokens: number | null;
+    cacheWriteTokens: number | null;
+    reasoningTokens: number | null;
     totalDurationMs: number;
 }
 
@@ -110,6 +130,9 @@ export interface GatewayUsage {
     failed: number;
     inputTokens: number | null;
     outputTokens: number | null;
+    cacheReadTokens: number | null;
+    cacheWriteTokens: number | null;
+    reasoningTokens: number | null;
     totalDurationMs: number;
     billing: BillingUsage[];
     providers: GatewayProviderUsage[];
@@ -241,6 +264,9 @@ function request(input: unknown): GatewayRequest {
         billing: billing(entry.billing),
         inputTokens: optional(entry.inputTokens, count),
         outputTokens: optional(entry.outputTokens, count),
+        cacheReadTokens: optional(entry.cacheReadTokens ?? null, count),
+        cacheWriteTokens: optional(entry.cacheWriteTokens ?? null, count),
+        reasoningTokens: optional(entry.reasoningTokens ?? null, count),
         reason: optional(entry.reason ?? null, text),
         accountName: optional(entry.accountName ?? null, text),
     };
@@ -282,6 +308,17 @@ function config(input: unknown): GatewayConfig {
                     "responses",
                     "chatCompletions",
                     "messages",
+                ),
+                models: list(provider.models ?? [], (input) => {
+                    const model = object(input);
+                    return { id: text(model.id), name: text(model.name) };
+                }),
+                auth: variant(
+                    provider.auth ?? "auto",
+                    "auto",
+                    "bearer",
+                    "xApiKey",
+                    "both",
                 ),
             };
         }),
@@ -338,6 +375,9 @@ function usage(input: unknown): GatewayUsage {
         failed: count(entry.failed),
         inputTokens: optional(entry.inputTokens, count),
         outputTokens: optional(entry.outputTokens, count),
+        cacheReadTokens: optional(entry.cacheReadTokens ?? null, count),
+        cacheWriteTokens: optional(entry.cacheWriteTokens ?? null, count),
+        reasoningTokens: optional(entry.reasoningTokens ?? null, count),
         totalDurationMs: count(entry.totalDurationMs ?? 0),
         recent: list(entry.recent, request),
         billing: list(entry.billing, (input) => {
@@ -348,6 +388,18 @@ function usage(input: unknown): GatewayUsage {
                 knownTokenRequests: count(billingUsage.knownTokenRequests),
                 inputTokens: optional(billingUsage.inputTokens, count),
                 outputTokens: optional(billingUsage.outputTokens, count),
+                cacheReadTokens: optional(
+                    billingUsage.cacheReadTokens ?? null,
+                    count,
+                ),
+                cacheWriteTokens: optional(
+                    billingUsage.cacheWriteTokens ?? null,
+                    count,
+                ),
+                reasoningTokens: optional(
+                    billingUsage.reasoningTokens ?? null,
+                    count,
+                ),
             };
         }),
         providers: list(entry.providers ?? [], (input) => {
@@ -360,6 +412,18 @@ function usage(input: unknown): GatewayUsage {
                 failed: count(providerUsage.failed),
                 inputTokens: optional(providerUsage.inputTokens, count),
                 outputTokens: optional(providerUsage.outputTokens, count),
+                cacheReadTokens: optional(
+                    providerUsage.cacheReadTokens ?? null,
+                    count,
+                ),
+                cacheWriteTokens: optional(
+                    providerUsage.cacheWriteTokens ?? null,
+                    count,
+                ),
+                reasoningTokens: optional(
+                    providerUsage.reasoningTokens ?? null,
+                    count,
+                ),
                 totalDurationMs: count(providerUsage.totalDurationMs ?? 0),
             };
         }),
@@ -374,6 +438,15 @@ function usage(input: unknown): GatewayUsage {
                 failed: count(modelUsage.failed),
                 inputTokens: optional(modelUsage.inputTokens, count),
                 outputTokens: optional(modelUsage.outputTokens, count),
+                cacheReadTokens: optional(modelUsage.cacheReadTokens ?? null, count),
+                cacheWriteTokens: optional(
+                    modelUsage.cacheWriteTokens ?? null,
+                    count,
+                ),
+                reasoningTokens: optional(
+                    modelUsage.reasoningTokens ?? null,
+                    count,
+                ),
                 totalDurationMs: count(modelUsage.totalDurationMs ?? 0),
             };
         }),

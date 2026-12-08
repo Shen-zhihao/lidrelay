@@ -295,6 +295,8 @@ async fn plan_and_api_key_aliases_share_the_listener_and_keep_auth_separate() {
                 protocol: Protocol::Responses,
                 base_url: format!("{upstream}/key"),
                 credential_ref: "provider/key".into(),
+                auth: crate::gateway::config::ProviderAuth::Auto,
+                models: Vec::new(),
             }],
             routes: vec![ModelRoute {
                 alias: "work/key".into(),

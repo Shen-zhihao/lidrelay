@@ -573,6 +573,7 @@ pub fn run() -> tauri::Result<()> {
             gateway_commands::save_gateway_config,
             gateway_commands::save_gateway_provider,
             gateway_commands::delete_gateway_provider,
+            gateway_commands::fetch_gateway_models,
             gateway_commands::reveal_gateway_token,
             gateway_commands::rotate_gateway_token,
             gateway_commands::begin_chatgpt_login,

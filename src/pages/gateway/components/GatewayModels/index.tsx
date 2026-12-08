@@ -196,17 +196,39 @@ export function GatewayModels({ view, busy, update }: GatewayModelsProps) {
                         <label>
                             上游模型
                             {provider?.kind === "apiKey" ? (
-                                <input
-                                    className="text-input"
-                                    value={editor.route.upstreamModel}
-                                    required
-                                    onChange={(event) =>
-                                        updateRoute({
-                                            upstreamModel:
-                                                event.currentTarget.value,
-                                        })
-                                    }
-                                />
+                                <>
+                                    <input
+                                        className="text-input"
+                                        list={`gateway-provider-models-${editor.route.providerId}`}
+                                        value={editor.route.upstreamModel}
+                                        required
+                                        onChange={(event) =>
+                                            updateRoute({
+                                                upstreamModel:
+                                                    event.currentTarget.value,
+                                            })
+                                        }
+                                    />
+                                    {provider.models.length > 0 && (
+                                        <datalist
+                                            id={`gateway-provider-models-${editor.route.providerId}`}
+                                        >
+                                            {provider.models.map((model) => (
+                                                <option
+                                                    key={model.id}
+                                                    value={model.id}
+                                                >
+                                                    {model.name}
+                                                </option>
+                                            ))}
+                                        </datalist>
+                                    )}
+                                    <span className="help-text">
+                                        {provider.models.length > 0
+                                            ? "从供应商模型目录选择，或手动填写。"
+                                            : "可先在供应商页拉取模型目录。"}
+                                    </span>
+                                </>
                             ) : (
                                 <select
                                     className="select-input"

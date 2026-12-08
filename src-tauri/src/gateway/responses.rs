@@ -1,6 +1,6 @@
 use super::config::{GatewayConfig, Protocol, ProviderKind, ResolvedTarget, inference_url};
 use super::http::GatewayShared;
-use super::protocol::{self, Bridge};
+use super::protocol::{self, Bridge, TokenUsage};
 use super::providers::chatgpt::{self, Account, AccountState};
 use super::routing;
 use super::sse::Decoder;
@@ -15,7 +15,13 @@ use std::time::Duration;
 
 const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_ERROR_BYTES: usize = 1024 * 1024;
-const NO_TOKENS: (Option<u64>, Option<u64>) = (None, None);
+const NO_TOKENS: TokenUsage = TokenUsage {
+    input: None,
+    output: None,
+    cache_read: None,
+    cache_write: None,
+    reasoning: None,
+};
 
 pub fn error_json(protocol: Protocol, status: StatusCode, message: &str, code: &str) -> Response {
     let kind = match status.as_u16() {
@@ -100,7 +106,7 @@ pub async fn proxy(
     } else {
         None
     };
-    let candidates: Vec<_> = targets
+    let mut candidates: Vec<_> = targets
         .into_iter()
         .map(|target| {
             let access = if target.provider.kind == ProviderKind::ApiKey {
@@ -111,10 +117,21 @@ pub async fn proxy(
             (target, access)
         })
         .collect();
+    // Keep every candidate: one resting after a 429 moves behind the ready
+    // ones, but is still tried if they cannot take the request.
+    candidates.sort_by_key(|(target, _)| shared.provider_resting(&target.provider.id));
     let mut candidates = candidates.into_iter().peekable();
     while let Some((target, access)) = candidates.next() {
         let (response, may_switch) =
             forward(&shared, &inference, &target, access, account.as_ref()).await;
+        if response.status() == StatusCode::TOO_MANY_REQUESTS {
+            shared.rest_provider(
+                &target.provider.id,
+                routing::retry_after(response.headers()).unwrap_or(Duration::from_secs(60)),
+            );
+        } else if response.status().is_success() {
+            shared.clear_rest(&target.provider.id);
+        }
         if !may_switch || candidates.peek().is_none() {
             return response;
         }
@@ -227,14 +244,16 @@ async fn forward(
             .get("anthropic-version")
             .cloned()
             .unwrap_or_else(|| HeaderValue::from_static("2023-06-01"));
-        builder = builder
-            .header("x-api-key", key)
-            .header("anthropic-version", version);
+        builder = builder.header("anthropic-version", version);
         for beta in request.headers.get_all("anthropic-beta") {
             builder = builder.header("anthropic-beta", beta);
         }
-    } else {
-        builder = builder.bearer_auth(key);
+    }
+    if target.provider.auth.uses_x_api_key(upstream) {
+        builder = builder.header("x-api-key", key.as_str());
+    }
+    if target.provider.auth.uses_bearer(upstream) {
+        builder = builder.bearer_auth(&key);
     }
     let mut delivery =
         shared
@@ -328,6 +347,11 @@ async fn success(
                 .is_some_and(|media| media.trim().eq_ignore_ascii_case("text/event-stream"))
         });
     let translated = request.protocol != upstream;
+    let include_usage = request
+        .body
+        .get("stream_options")
+        .and_then(|options| options["include_usage"].as_bool())
+        .unwrap_or(false);
     if raw
         .headers()
         .get(header::CONTENT_ENCODING)
@@ -345,11 +369,6 @@ async fn success(
         );
     }
     if sse && (request.stream() || upstream != Protocol::Responses) {
-        let include_usage = request
-            .body
-            .get("stream_options")
-            .and_then(|options| options["include_usage"].as_bool())
-            .unwrap_or(false);
         let bridge =
             translated.then(|| Bridge::new(request.protocol, request.alias.clone(), include_usage));
         let shutdown = shared.shutdown.clone();
@@ -464,6 +483,43 @@ async fn success(
             "upstream_incomplete",
         );
     }
+    if request.stream() && !sse {
+        let whole = if translated {
+            match protocol::response_json(request.protocol, &request.alias, &value) {
+                Ok(value) => value,
+                Err(error) => {
+                    delivery.finish("invalidResponse", counts, Some(error));
+                    return request.error(StatusCode::BAD_GATEWAY, error, "upstream_incomplete");
+                }
+            }
+        } else {
+            value.clone()
+        };
+        let Some(frames) =
+            protocol::whole_stream(request.protocol, &request.alias, &whole, include_usage)
+        else {
+            delivery.finish("invalidResponse", counts, Some("上游响应无法转换为流。"));
+            return request.error(
+                StatusCode::BAD_GATEWAY,
+                "上游响应无法转换为流。",
+                "upstream_incomplete",
+            );
+        };
+        delivery.finish(
+            if completed {
+                "completed"
+            } else {
+                "invalidResponse"
+            },
+            counts,
+            reason,
+        );
+        return response(
+            status,
+            Body::from(frames),
+            Some(HeaderValue::from_static("text/event-stream")),
+        );
+    }
     let result = if translated {
         match protocol::response_json(request.protocol, &request.alias, &value) {
             Ok(value) => json_response(status, &value),
@@ -562,7 +618,7 @@ fn complete_message(reason: &str) -> bool {
 struct Streaming {
     decoder: Decoder,
     upstream: Protocol,
-    counts: (Option<u64>, Option<u64>),
+    counts: TokenUsage,
     finish_reason: Option<&'static str>,
     terminal: bool,
     delivery: Delivery,
@@ -588,9 +644,7 @@ impl Streaming {
                 .or_else(|| event.pointer("/response/usage"))
                 .or_else(|| event.pointer("/message/usage"))
                 .unwrap_or(&Value::Null);
-            let (input, output_tokens) = protocol::tokens(self.upstream, usage);
-            let (known_input, known_output) = self.counts;
-            self.counts = (input.or(known_input), output_tokens.or(known_output));
+            self.counts = self.counts.merge(protocol::tokens(self.upstream, usage));
             let reason = chatgpt::plan_error(&event, 200).filter(|_| self.delivery.is_plan());
             if let Some(bridge) = &mut self.bridge {
                 match bridge.event(&event) {

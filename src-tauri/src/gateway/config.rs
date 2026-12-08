@@ -8,6 +8,7 @@ use url::Url;
 pub const SCHEMA_VERSION: u32 = 1;
 pub const DEFAULT_PORT: u16 = 48445;
 pub const CHATGPT_BASE_URL: &str = "https://api.openai.com/v1";
+pub const MAX_PROVIDER_MODELS: usize = 500;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,6 +26,41 @@ pub enum Protocol {
     Messages,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ProviderAuth {
+    #[default]
+    Auto,
+    Bearer,
+    XApiKey,
+    Both,
+}
+
+impl ProviderAuth {
+    pub fn uses_x_api_key(self, protocol: Protocol) -> bool {
+        match self {
+            Self::Auto => protocol == Protocol::Messages,
+            Self::XApiKey | Self::Both => true,
+            Self::Bearer => false,
+        }
+    }
+
+    pub fn uses_bearer(self, protocol: Protocol) -> bool {
+        match self {
+            Self::Auto => protocol != Protocol::Messages,
+            Self::Bearer | Self::Both => true,
+            Self::XApiKey => false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ProviderModel {
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Provider {
@@ -36,6 +72,10 @@ pub struct Provider {
     #[serde(default)]
     pub base_url: String,
     pub credential_ref: String,
+    #[serde(default)]
+    pub auth: ProviderAuth,
+    #[serde(default)]
+    pub models: Vec<ProviderModel>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -259,6 +299,27 @@ impl GatewayConfig {
             if provider.credential_ref.is_empty() {
                 provider.credential_ref = format!("provider/{}", provider.id);
             }
+            let mut seen = HashSet::new();
+            provider.models = provider
+                .models
+                .drain(..)
+                .filter_map(|model| {
+                    let id = model.id.trim();
+                    if id.is_empty() || id.len() > 200 || !seen.insert(id.to_string()) {
+                        return None;
+                    }
+                    let name = model.name.trim();
+                    Some(ProviderModel {
+                        id: id.to_string(),
+                        name: if name.is_empty() || name.len() > 200 {
+                            id.to_string()
+                        } else {
+                            name.to_string()
+                        },
+                    })
+                })
+                .take(MAX_PROVIDER_MODELS)
+                .collect();
         }
         for route in &mut self.routes {
             route.alias = route.alias.trim().to_string();
@@ -291,6 +352,14 @@ fn validate_provider(provider: &Provider) -> Result<(), String> {
     }
     if provider.credential_ref.trim().is_empty() {
         return Err(format!("供应商「{}」缺少凭据引用。", provider.id));
+    }
+    if provider.models.len() > MAX_PROVIDER_MODELS
+        || provider
+            .models
+            .iter()
+            .any(|model| model.id.trim().is_empty() || model.id.len() > 200)
+    {
+        return Err(format!("供应商「{}」的模型目录无效。", provider.id));
     }
     match provider.kind {
         ProviderKind::ApiKey => {
@@ -417,6 +486,20 @@ pub fn inference_url(provider: &Provider) -> Result<Url, String> {
     Ok(url)
 }
 
+pub fn models_url(provider: &Provider) -> Result<Url, String> {
+    let base = if provider.kind == ProviderKind::ChatgptPlan {
+        CHATGPT_BASE_URL
+    } else {
+        provider.base_url.trim()
+    };
+    let mut url = Url::parse(base).map_err(|_| "供应商 API 地址无效。".to_string())?;
+    url.path_segments_mut()
+        .map_err(|_| "供应商 API 地址无效。".to_string())?
+        .pop_if_empty()
+        .extend(["models"]);
+    Ok(url)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -429,6 +512,8 @@ mod tests {
             protocol: Protocol::Responses,
             base_url: "https://api.example.com/v1".into(),
             credential_ref: format!("provider/{id}"),
+            auth: ProviderAuth::Auto,
+            models: Vec::new(),
         }
     }
 
@@ -564,6 +649,10 @@ mod tests {
             inference_url(&provider).unwrap().as_str(),
             "https://api.example.com/v1/responses"
         );
+        assert_eq!(
+            models_url(&provider).unwrap().as_str(),
+            "https://api.example.com/v1/models"
+        );
         let provider = Provider {
             kind: ProviderKind::ChatgptPlan,
             base_url: String::new(),
@@ -572,6 +661,10 @@ mod tests {
         assert_eq!(
             inference_url(&provider).unwrap().as_str(),
             "https://api.openai.com/v1/responses"
+        );
+        assert_eq!(
+            models_url(&provider).unwrap().as_str(),
+            "https://api.openai.com/v1/models"
         );
     }
 }

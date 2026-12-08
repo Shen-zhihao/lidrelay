@@ -26,6 +26,9 @@ const status = {
         billing: "apiKey",
         inputTokens: null,
         outputTokens: null,
+        cacheReadTokens: 5,
+        cacheWriteTokens: 2,
+        reasoningTokens: 1,
     },
 };
 const usage = {
@@ -34,6 +37,9 @@ const usage = {
     failed: 1,
     inputTokens: null,
     outputTokens: null,
+    cacheReadTokens: 5,
+    cacheWriteTokens: 2,
+    reasoningTokens: 1,
     totalDurationMs: 123,
     billing: [],
     providers: [
@@ -85,6 +91,8 @@ test("a cancelled request remains cancelled and unknown tokens stay null", () =>
     const state = parseGatewayView(snapshot);
     assert.equal(state.status.lastRequest?.termination, "cancelled");
     assert.equal(state.usage.outputTokens, null);
+    assert.equal(state.usage.cacheReadTokens, 5);
+    assert.equal(state.status.lastRequest?.reasoningTokens, 1);
     assert.equal(state.usage.providers[0].totalDurationMs, 123);
     assert.equal(state.usage.models[0].alias, "work/test");
     assert.equal(state.chatgpt.account, null);

@@ -28,6 +28,8 @@ export const gateway = {
         invokeView("save_gateway_provider", { draft, apiKey }),
     deleteProvider: (providerId: string) =>
         invokeView("delete_gateway_provider", { providerId }),
+    fetchModels: (providerId: string) =>
+        invokeView("fetch_gateway_models", { providerId }),
     revealToken: async () =>
         parseGatewayToken(await invoke<unknown>("reveal_gateway_token")),
     rotateToken: () => invokeView("rotate_gateway_token"),

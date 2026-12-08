@@ -1,4 +1,4 @@
-use super::{Bridge, outbound, response_json};
+use super::{Bridge, outbound, response_json, tokens, whole_stream};
 use crate::gateway::config::Protocol;
 use serde_json::{Value, json};
 
@@ -105,4 +105,70 @@ fn an_unsupported_content_shape_is_rejected_before_dispatch() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn a_whole_messages_reply_becomes_text_and_tool_events() {
+    let value = json!({
+        "id": "msg_whole",
+        "type": "message",
+        "role": "assistant",
+        "model": "actual-model",
+        "content": [
+            {"type": "text", "text": "reading"},
+            {"type": "tool_use", "id": "tool_1", "name": "read_file", "input": {"path": "a"}}
+        ],
+        "stop_reason": "tool_use",
+        "usage": {"input_tokens": 4, "output_tokens": 2},
+    });
+    let stream = whole_stream(Protocol::Messages, "local/test", &value, false).unwrap();
+    assert!(stream.contains("message_start"));
+    assert!(stream.contains("reading"));
+    assert!(stream.contains("tool_use"));
+    assert!(stream.contains("input_json_delta"));
+    assert!(stream.contains("message_stop"));
+}
+
+#[test]
+fn token_usage_keeps_cache_and_reasoning_fields_separate() {
+    let chat = tokens(
+        Protocol::ChatCompletions,
+        &json!({
+            "prompt_tokens": 100,
+            "completion_tokens": 20,
+            "prompt_tokens_details": {"cached_tokens": 80, "cache_write_tokens": 5},
+            "completion_tokens_details": {"reasoning_tokens": 7},
+        }),
+    );
+    assert_eq!(chat.input, Some(100));
+    assert_eq!(chat.output, Some(20));
+    assert_eq!(chat.cache_read, Some(80));
+    assert_eq!(chat.cache_write, Some(5));
+    assert_eq!(chat.reasoning, Some(7));
+
+    let messages = tokens(
+        Protocol::Messages,
+        &json!({
+            "input_tokens": 10,
+            "output_tokens": 4,
+            "cache_read_input_tokens": 3,
+            "cache_creation_input_tokens": 2,
+            "output_tokens_details": {"thinking_tokens": 1},
+        }),
+    );
+    assert_eq!(messages.cache_read, Some(3));
+    assert_eq!(messages.cache_write, Some(2));
+    assert_eq!(messages.reasoning, Some(1));
+
+    let responses = tokens(
+        Protocol::Responses,
+        &json!({
+            "input_tokens": 10,
+            "output_tokens": 4,
+            "input_tokens_details": {"cached_tokens": 3},
+            "output_tokens_details": {"reasoning_tokens": 2},
+        }),
+    );
+    assert_eq!(responses.cache_read, Some(3));
+    assert_eq!(responses.reasoning, Some(2));
 }

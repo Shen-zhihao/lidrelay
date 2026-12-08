@@ -10,9 +10,10 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
 use axum::routing::{get, post};
 use serde_json::{Map, Value, json};
+use std::collections::HashMap;
 use std::error::Error;
 use std::sync::{Arc, RwLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use subtle::ConstantTimeEq;
 use tokio_util::sync::CancellationToken;
 
@@ -28,6 +29,7 @@ pub struct GatewayShared {
     pub client: reqwest::Client,
     pub shutdown: CancellationToken,
     pub upstream_timeout: Duration,
+    rest: RwLock<HashMap<String, Instant>>,
 }
 
 impl GatewayShared {
@@ -50,6 +52,7 @@ impl GatewayShared {
             client,
             shutdown,
             upstream_timeout: Duration::from_secs(120),
+            rest: RwLock::new(HashMap::new()),
         }
     }
 
@@ -72,6 +75,27 @@ impl GatewayShared {
             .token
             .write()
             .unwrap_or_else(|error| error.into_inner()) = token;
+    }
+
+    pub fn provider_resting(&self, provider_id: &str) -> bool {
+        let now = Instant::now();
+        let mut rest = self.rest.write().unwrap_or_else(|error| error.into_inner());
+        rest.retain(|_, until| *until > now);
+        rest.get(provider_id).is_some_and(|until| *until > now)
+    }
+
+    pub fn rest_provider(&self, provider_id: &str, duration: Duration) {
+        self.rest
+            .write()
+            .unwrap_or_else(|error| error.into_inner())
+            .insert(provider_id.into(), Instant::now() + duration);
+    }
+
+    pub fn clear_rest(&self, provider_id: &str) {
+        self.rest
+            .write()
+            .unwrap_or_else(|error| error.into_inner())
+            .remove(provider_id);
     }
 
     fn authorized(&self, request: &Request, protocol: Protocol) -> Result<(), Response> {

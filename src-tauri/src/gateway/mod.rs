@@ -1,4 +1,5 @@
 pub mod agents;
+pub mod catalog;
 pub mod commands;
 pub mod config;
 pub mod credentials;
@@ -12,7 +13,7 @@ mod sse;
 mod tests;
 pub mod usage;
 
-use crate::gateway::config::{GatewayConfig, ModelRoute, Provider, ProviderKind};
+use crate::gateway::config::{GatewayConfig, ModelRoute, Provider, ProviderKind, ProviderModel};
 use crate::gateway::credentials::CredentialStore;
 use crate::gateway::providers::chatgpt::{
     self, Account, ChatgptAccountStatus, ChatgptEndpoints, ChatgptModel, ChatgptService,
@@ -512,6 +513,14 @@ impl GatewayController {
             .iter()
             .position(|current| current.id == provider.id);
         let previous = existing.map(|index| candidate.providers[index].clone());
+        let source_changed = previous.as_ref().is_some_and(|previous| {
+            previous.protocol != provider.protocol
+                || previous.base_url.trim_end_matches('/')
+                    != provider.base_url.trim().trim_end_matches('/')
+        });
+        if !source_changed && let Some(previous) = &previous {
+            provider.models = previous.models.clone();
+        }
         let key = api_key
             .as_deref()
             .map(str::trim)
@@ -599,6 +608,51 @@ impl GatewayController {
             .credentials
             .delete(&removed.credential_ref)
             .map_err(|_| "供应商已移除，但密钥未能从系统凭据库删除。".to_string())?;
+        Ok(self.view())
+    }
+
+    pub fn model_source(&self, provider_id: &str) -> Result<(Provider, String), String> {
+        let config = self.editable_config()?;
+        let provider = config
+            .providers
+            .iter()
+            .find(|provider| provider.id == provider_id)
+            .cloned()
+            .ok_or_else(|| "未找到该供应商。".to_string())?;
+        if provider.kind != ProviderKind::ApiKey {
+            return Err("ChatGPT 套餐模型由授权账号同步，请在套餐区域刷新。".into());
+        }
+        let key = self
+            .inner
+            .credentials
+            .get(&provider.credential_ref)?
+            .filter(|key| !key.trim().is_empty())
+            .ok_or_else(|| "请先保存供应商 API Key。".to_string())?;
+        Ok((provider, key))
+    }
+
+    pub fn save_provider_models(
+        &self,
+        source: &Provider,
+        models: Vec<ProviderModel>,
+    ) -> Result<GatewayView, String> {
+        let mut config = self.editable_config()?;
+        let provider = config
+            .providers
+            .iter_mut()
+            .find(|provider| provider.id == source.id)
+            .ok_or_else(|| "供应商已移除，请重新拉取模型。".to_string())?;
+        if provider.protocol != source.protocol
+            || provider.base_url.trim_end_matches('/') != source.base_url.trim_end_matches('/')
+        {
+            return Err("供应商配置已变更，请重新拉取模型。".into());
+        }
+        provider.models = models;
+        config.normalize();
+        config.validate()?;
+        config::save(&self.inner.config_path, &config)
+            .map_err(|error| format!("无法保存模型目录：{error}"))?;
+        self.replace_config(config);
         Ok(self.view())
     }
 
@@ -834,6 +888,8 @@ impl GatewayInner {
             protocol: crate::gateway::config::Protocol::Responses,
             base_url: String::new(),
             credential_ref: chatgpt::CHATGPT_CREDENTIAL_REF.into(),
+            auth: crate::gateway::config::ProviderAuth::Auto,
+            models: Vec::new(),
         };
         match config
             .providers
@@ -955,6 +1011,8 @@ mod controller_tests {
                 protocol: crate::gateway::config::Protocol::Responses,
                 base_url: "https://api.example.com/v1".into(),
                 credential_ref: "provider/openai".into(),
+                auth: crate::gateway::config::ProviderAuth::Auto,
+                models: Vec::new(),
             }],
             routes: vec![ModelRoute {
                 alias: "work/openai".into(),
@@ -1003,6 +1061,8 @@ mod controller_tests {
                     protocol: crate::gateway::config::Protocol::Responses,
                     base_url: "https://api.example.com/v1".into(),
                     credential_ref: "provider/openai".into(),
+                    auth: crate::gateway::config::ProviderAuth::Auto,
+                    models: Vec::new(),
                 },
                 Some("key".into()),
             )
@@ -1026,6 +1086,49 @@ mod controller_tests {
         assert_eq!(controller.reveal_token().unwrap(), token);
         let next = controller.rotate_token().unwrap();
         assert_ne!(token, next);
+    }
+
+    #[test]
+    fn provider_model_catalog_is_kept_until_the_source_changes() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut config = config_with_chatgpt();
+        config.providers[0].models = vec![ProviderModel {
+            id: "gpt-test".into(),
+            name: "GPT Test".into(),
+        }];
+        let controller = controller(directory.path(), config);
+        controller
+            .save_provider(
+                Provider {
+                    id: "openai".into(),
+                    name: "OpenAI".into(),
+                    kind: ProviderKind::ApiKey,
+                    protocol: crate::gateway::config::Protocol::Responses,
+                    base_url: "https://api.example.com/v1".into(),
+                    credential_ref: "provider/openai".into(),
+                    auth: crate::gateway::config::ProviderAuth::Auto,
+                    models: Vec::new(),
+                },
+                None,
+            )
+            .unwrap();
+        assert_eq!(controller.config().providers[0].models[0].id, "gpt-test");
+        controller
+            .save_provider(
+                Provider {
+                    id: "openai".into(),
+                    name: "OpenAI".into(),
+                    kind: ProviderKind::ApiKey,
+                    protocol: crate::gateway::config::Protocol::Responses,
+                    base_url: "https://api.other.example/v1".into(),
+                    credential_ref: "provider/openai".into(),
+                    auth: crate::gateway::config::ProviderAuth::Auto,
+                    models: Vec::new(),
+                },
+                Some("new-key".into()),
+            )
+            .unwrap();
+        assert!(controller.config().providers[0].models.is_empty());
     }
 
     #[tokio::test]

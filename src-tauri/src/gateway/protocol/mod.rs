@@ -3,10 +3,12 @@ mod messages;
 mod stream;
 #[cfg(test)]
 mod tests;
+mod whole;
 
 use super::config::Protocol;
 use serde_json::{Map, Value, json};
 pub use stream::Bridge;
+pub use whole::whole_stream;
 
 const INVALID: &str = "请求中的消息或工具格式无效。";
 const UNSUPPORTED: &str = "此协议对暂不支持请求中的字段或内容类型，请使用原生协议。";
@@ -90,13 +92,78 @@ fn tool_definition(tool: &Value, schema_field: &str) -> Result<Value, &'static s
     Ok(definition)
 }
 
-pub fn tokens(protocol: Protocol, usage: &Value) -> (Option<u64>, Option<u64>) {
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct TokenUsage {
+    pub input: Option<u64>,
+    pub output: Option<u64>,
+    pub cache_read: Option<u64>,
+    pub cache_write: Option<u64>,
+    pub reasoning: Option<u64>,
+}
+
+impl TokenUsage {
+    /// Later events in a stream may repeat totals or add a field the first
+    /// event did not carry. Known values win; unknown values never erase
+    /// what was already reported.
+    pub fn merge(self, next: Self) -> Self {
+        Self {
+            input: next.input.or(self.input),
+            output: next.output.or(self.output),
+            cache_read: next.cache_read.or(self.cache_read),
+            cache_write: next.cache_write.or(self.cache_write),
+            reasoning: next.reasoning.or(self.reasoning),
+        }
+    }
+}
+
+pub fn tokens(protocol: Protocol, usage: &Value) -> TokenUsage {
     let (input, output) = if protocol == Protocol::ChatCompletions {
         ("prompt_tokens", "completion_tokens")
     } else {
         ("input_tokens", "output_tokens")
     };
-    (usage[input].as_u64(), usage[output].as_u64())
+    let cache_read = match protocol {
+        Protocol::ChatCompletions => usage
+            .pointer("/prompt_tokens_details/cached_tokens")
+            .or_else(|| usage.get("cached_tokens"))
+            .or_else(|| usage.get("cache_read_input_tokens")),
+        Protocol::Messages => usage.get("cache_read_input_tokens"),
+        Protocol::Responses => usage
+            .pointer("/input_tokens_details/cached_tokens")
+            .or_else(|| usage.get("cached_tokens"))
+            .or_else(|| usage.get("cache_read_input_tokens")),
+    }
+    .and_then(Value::as_u64);
+    let cache_write = match protocol {
+        Protocol::ChatCompletions => usage
+            .pointer("/prompt_tokens_details/cache_write_tokens")
+            .or_else(|| usage.get("cache_write_input_tokens"))
+            .or_else(|| usage.get("cache_creation_input_tokens")),
+        Protocol::Messages => usage.get("cache_creation_input_tokens"),
+        Protocol::Responses => usage
+            .pointer("/input_tokens_details/cache_write_tokens")
+            .or_else(|| usage.get("cache_write_input_tokens"))
+            .or_else(|| usage.get("cache_creation_input_tokens")),
+    }
+    .and_then(Value::as_u64);
+    let reasoning = match protocol {
+        Protocol::ChatCompletions => usage
+            .pointer("/completion_tokens_details/reasoning_tokens")
+            .or_else(|| usage.get("reasoning_tokens"))
+            .or_else(|| usage.pointer("/output_tokens_details/reasoning_tokens")),
+        Protocol::Messages => usage.pointer("/output_tokens_details/thinking_tokens"),
+        Protocol::Responses => usage
+            .pointer("/output_tokens_details/reasoning_tokens")
+            .or_else(|| usage.get("reasoning_tokens")),
+    }
+    .and_then(Value::as_u64);
+    TokenUsage {
+        input: usage[input].as_u64(),
+        output: usage[output].as_u64(),
+        cache_read,
+        cache_write,
+        reasoning,
+    }
 }
 
 fn finish_reason(
@@ -182,7 +249,8 @@ pub fn response_json(
         return Err(INVALID_RESPONSE);
     }
     let mut reason = finish_reason(client, response, !tool_calls.is_empty())?;
-    let (input, output) = tokens(Protocol::Responses, &response["usage"]);
+    let counts = tokens(Protocol::Responses, &response["usage"]);
+    let (input, output) = (counts.input, counts.output);
     Ok(match client {
         Protocol::ChatCompletions => {
             let mut message = json!({"role":"assistant","content":message_text});

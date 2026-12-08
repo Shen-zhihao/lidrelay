@@ -2,6 +2,7 @@ import { useState } from "react";
 import { gateway } from "@/api/gateway";
 import { providerPresets } from "@/pages/gateway/data/providers";
 import type {
+    GatewayAuth,
     GatewayProtocol,
     GatewayView,
     ProviderDraft,
@@ -23,11 +24,24 @@ const protocols = [
     "chatCompletions",
     "messages",
 ] satisfies GatewayProtocol[];
+const authNames = {
+    auto: "自动",
+    bearer: "Authorization: Bearer",
+    xApiKey: "x-api-key",
+    both: "两者都发送",
+} satisfies Record<GatewayAuth, string>;
+const authModes = [
+    "auto",
+    "bearer",
+    "xApiKey",
+    "both",
+] satisfies GatewayAuth[];
 const blankProvider: ProviderDraft = {
     id: "",
     name: "",
     baseUrl: "",
     protocol: "responses",
+    auth: "auto",
 };
 
 export function GatewayProviders({
@@ -106,7 +120,24 @@ export function GatewayProviders({
                                 {protocolNames[provider.protocol]} ·{" "}
                                 {provider.baseUrl}
                             </p>
+                            <p className="help-text">
+                                {provider.models.length > 0
+                                    ? `模型目录 ${provider.models.length} 个`
+                                    : "模型目录未拉取"}
+                            </p>
                             <div className="gateway-actions">
+                                <button
+                                    type="button"
+                                    className="text-button"
+                                    disabled={busy || !saved}
+                                    onClick={() =>
+                                        void update(() =>
+                                            gateway.fetchModels(provider.id),
+                                        )
+                                    }
+                                >
+                                    刷新模型目录
+                                </button>
                                 <button
                                     type="button"
                                     className="text-button"
@@ -273,6 +304,30 @@ export function GatewayProviders({
                                     </option>
                                 ))}
                             </select>
+                        </label>
+                        <label>
+                            鉴权方式
+                            <select
+                                className="select-input"
+                                value={editor.draft.auth}
+                                onChange={(event) => {
+                                    const auth = authModes.find(
+                                        (choice) =>
+                                            choice ===
+                                            event.currentTarget.value,
+                                    );
+                                    if (auth) updateDraft({ auth });
+                                }}
+                            >
+                                {authModes.map((auth) => (
+                                    <option key={auth} value={auth}>
+                                        {authNames[auth]}
+                                    </option>
+                                ))}
+                            </select>
+                            <span className="help-text">
+                                自动：Messages 用 x-api-key，其它用 Bearer。
+                            </span>
                         </label>
                         <label>
                             API 基地址

@@ -160,7 +160,8 @@ impl Bridge {
                 } else {
                     finish_reason(self.protocol, &response, self.tools > 0)?
                 };
-                let (input, output) = tokens(Protocol::Responses, &response["usage"]);
+                let counts = tokens(Protocol::Responses, &response["usage"]);
+                let (input, output) = (counts.input, counts.output);
                 if self.protocol == Protocol::Messages {
                     for block in self.blocks.values_mut().filter(|block| !block.stopped) {
                         frames.push_str(&message_frame(
@@ -209,7 +210,8 @@ impl Bridge {
         self.created = response["created_at"].as_u64().unwrap_or_default();
         self.started = true;
         if self.protocol == Protocol::Messages {
-            let (input, output) = tokens(Protocol::Responses, &response["usage"]);
+            let counts = tokens(Protocol::Responses, &response["usage"]);
+            let (input, output) = (counts.input, counts.output);
             frames.push_str(&message_frame("message_start", json!({"message":{"id":self.message_id,"type":"message","role":"assistant","model":self.alias,"content":[],"stop_reason":null,"stop_sequence":null,"usage":messages::usage(input,output)}})));
         } else {
             frames.push_str(&self.chat_delta(json!({"role":"assistant","content":""}), None));

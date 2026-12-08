@@ -1,5 +1,5 @@
 use super::agents::{self, Change, Preview};
-use super::config::{ModelRoute, Protocol, Provider, ProviderKind};
+use super::config::{ModelRoute, Protocol, Provider, ProviderAuth, ProviderKind};
 use super::providers::{chatgpt::SignOutResult, chatgpt_oauth};
 use super::{GatewayActivity, GatewayController, GatewayView};
 use serde::{Deserialize, Serialize};
@@ -134,6 +134,8 @@ pub struct ProviderDraft {
     name: String,
     base_url: String,
     protocol: Protocol,
+    #[serde(default)]
+    auth: ProviderAuth,
 }
 
 #[tauri::command]
@@ -153,6 +155,8 @@ pub async fn save_gateway_provider(
             protocol: draft.protocol,
             base_url: draft.base_url,
             credential_ref: String::new(),
+            auth: draft.auth,
+            models: Vec::new(),
         },
         api_key,
     )?)
@@ -167,6 +171,19 @@ pub async fn delete_gateway_provider(
     main_window(&window)?;
     let _guard = gateway.inner.lifecycle.lock().await;
     Ok(gateway.delete_provider(&provider_id)?)
+}
+
+#[tauri::command]
+pub async fn fetch_gateway_models(
+    window: WebviewWindow,
+    gateway: State<'_, GatewayController>,
+    provider_id: String,
+) -> Result<GatewayView> {
+    main_window(&window)?;
+    let (provider, key) = gateway.model_source(&provider_id)?;
+    let models = super::catalog::fetch(&gateway.inner.client, &provider, &key).await?;
+    let _guard = gateway.inner.lifecycle.lock().await;
+    Ok(gateway.save_provider_models(&provider, models)?)
 }
 
 #[tauri::command]
